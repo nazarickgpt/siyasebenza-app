@@ -40,3 +40,14 @@ Then push the contents of `frontend/build/` to the `gh-pages` branch (GitHub Pag
 
 - WhatsApp / phone: +27 65 367 0112
 - Email: siyasebenzacv@gmail.com
+
+## Jobs board and free templates (added Dec 2026)
+
+- **Free templates** — `frontend/public/templates/` holds the Professional, Graduate and Trades CV templates as `.docx` and `.pdf`. The template cards on the page link to them.
+- **Jobs board** — `frontend/src/components/JobBoard.jsx` reads approved vacancies and hides any whose closing date has passed. It reads, in order: the `SHEET_CSV_URL` constant (the "Approved to publish" tab published to web as CSV) or the bundled `frontend/public/data/jobs.json` (array of job objects).
+- **Employer form** — the "Post a job (free)" button opens the Google Form owned by ndumisonpn@gmail.com; MotherBox reviews submissions and copies approved rows into the "Approved to publish" tab. Nothing publishes automatically.
+- **Job object fields** — title, employer, type, area, description, requirements, pay, payPeriod, closing (YYYY-MM-DD), link, apply, published, estimated (true/false).
+
+### To connect the live Sheet
+
+Publish only the "Approved to publish" tab to the web as CSV (Sheet → File → Share → Publish to web), then paste the link into `SHEET_CSV_URL` in `JobBoard.jsx` and redeploy. Until then the board shows the bundled `jobs.json`.

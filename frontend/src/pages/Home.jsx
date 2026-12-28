@@ -6,6 +6,7 @@ import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Textarea } from '../components/ui/textarea';
 import { Badge } from '../components/ui/badge';
+import JobBoard from '../components/JobBoard';
 import { CheckCircle2, Clock, DollarSign, RefreshCw, Phone, Mail, MapPin, FileText, Briefcase, GraduationCap, Wrench, ArrowRight } from 'lucide-react';
 
 const Home = () => {
@@ -95,6 +96,12 @@ const Home = () => {
             <FileText className="w-5 h-5 mr-2" />
             Order Your CV Now
           </Button>
+          <button
+            onClick={() => scrollToSection('jobs')}
+            className="mt-3 sm:mt-0 sm:ml-3 inline-block border-2 border-white text-white hover:bg-white hover:text-[#2C5F2D] font-bold text-lg px-8 py-4 rounded-full transition-all duration-300"
+          >
+            Browse Jobs
+          </button>
         </div>
       </section>
 
@@ -124,6 +131,20 @@ const Home = () => {
         </div>
       </section>
 
+      {/* Jobs Board Section */}
+      <section id="jobs" className="py-20 px-6 bg-white">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center mb-10">
+            <h2 className="text-4xl md:text-5xl font-extrabold text-[#2C5F2D] mb-4">
+              Jobs Board
+            </h2>
+            <p className="text-xl text-gray-600">
+              Open vacancies in KwaMashu, Inanda, Ntuzuma and Durban — checked before they are posted
+            </p>
+          </div>
+          <JobBoard />
+        </div>
+      </section>
       {/* Services/Pricing Section */}
       <section id="services" className="py-20 px-6 bg-gray-50">
         <div className="max-w-7xl mx-auto">
@@ -429,7 +450,16 @@ const Home = () => {
                 <CardDescription>
                   Perfect for banking, admin, corporate positions. Clean, ATS-optimized, professional layout.
                 </CardDescription>
-              </CardHeader>
+              
+              <CardFooter className="flex flex-col gap-2">
+                <a href="templates/Siyasebenza-CV-Template-Professional.docx" download className="w-full text-center bg-[#2C5F2D] hover:bg-[#234d24] text-white font-bold px-4 py-3 rounded-lg">
+                  Download Word template (free)
+                </a>
+                <a href="templates/Siyasebenza-CV-Template-Professional.pdf" target="_blank" rel="noopener noreferrer" className="w-full text-center border-2 border-[#2C5F2D] text-[#2C5F2D] hover:bg-[#e8f5e9] font-semibold px-4 py-2 rounded-lg text-sm">
+                  View PDF
+                </a>
+              </CardFooter>
+</CardHeader>
             </Card>
 
             <Card className="overflow-hidden hover:-translate-y-2 transition-all duration-300 hover:shadow-xl">
@@ -449,7 +479,16 @@ const Home = () => {
                 <CardDescription>
                   Designed for fresh graduates and first-time job seekers. Highlights education and potential.
                 </CardDescription>
-              </CardHeader>
+              
+              <CardFooter className="flex flex-col gap-2">
+                <a href="templates/Siyasebenza-CV-Template-Graduate.docx" download className="w-full text-center bg-[#2C5F2D] hover:bg-[#234d24] text-white font-bold px-4 py-3 rounded-lg">
+                  Download Word template (free)
+                </a>
+                <a href="templates/Siyasebenza-CV-Template-Graduate.pdf" target="_blank" rel="noopener noreferrer" className="w-full text-center border-2 border-[#2C5F2D] text-[#2C5F2D] hover:bg-[#e8f5e9] font-semibold px-4 py-2 rounded-lg text-sm">
+                  View PDF
+                </a>
+              </CardFooter>
+</CardHeader>
             </Card>
 
             <Card className="overflow-hidden hover:-translate-y-2 transition-all duration-300 hover:shadow-xl">
@@ -469,7 +508,16 @@ const Home = () => {
                 <CardDescription>
                   Skills-focused for security, driving, technical, retail positions. Emphasizes certifications.
                 </CardDescription>
-              </CardHeader>
+              
+              <CardFooter className="flex flex-col gap-2">
+                <a href="templates/Siyasebenza-CV-Template-Trades.docx" download className="w-full text-center bg-[#2C5F2D] hover:bg-[#234d24] text-white font-bold px-4 py-3 rounded-lg">
+                  Download Word template (free)
+                </a>
+                <a href="templates/Siyasebenza-CV-Template-Trades.pdf" target="_blank" rel="noopener noreferrer" className="w-full text-center border-2 border-[#2C5F2D] text-[#2C5F2D] hover:bg-[#e8f5e9] font-semibold px-4 py-2 rounded-lg text-sm">
+                  View PDF
+                </a>
+              </CardFooter>
+</CardHeader>
             </Card>
           </div>
         </div>
@@ -679,6 +727,12 @@ const Home = () => {
                   className="block text-gray-300 hover:text-[#FFB81C] transition-colors"
                 >
                   CV Templates
+                </button>
+                <button
+                  onClick={() => scrollToSection('jobs')}
+                  className="block text-gray-300 hover:text-[#FFB81C] transition-colors"
+                >
+                  Jobs Board
                 </button>
                 <button
                   onClick={() => scrollToSection('order')}
