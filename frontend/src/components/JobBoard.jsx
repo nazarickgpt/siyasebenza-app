@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Briefcase, MapPin, Clock, ExternalLink, Search } from 'lucide-react';
 
-// Set this to the "Publish to web" CSV link of the "Approved to publish" tab
-// (Google Sheet → File → Share → Publish to web → that tab → CSV).
+// Public feed of approved jobs only (MotherBox's separate public sheet; no employer contact details).
 // Leave empty to fall back to the static data/jobs.json file bundled with the site.
-const SHEET_CSV_URL = '';
+const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/1ziAQ_18Suqk3EcTqWY3mU-ZNxovJB4yf74YCKemtQI4/gviz/tq?tqx=out:csv&sheet=Approved%20to%20publish';
 const LOCAL_JOBS_URL = 'data/jobs.json';
 
 const EMPLOYER_FORM_URL =
