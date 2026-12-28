@@ -85,7 +85,7 @@ const Home = () => {
           <p className="text-lg md:text-xl mb-8 max-w-3xl mx-auto opacity-95">
             Professional CVs, LinkedIn Profiles & Job Applications for KwaMashu
             <br />
-            From R30 • Ready in 2 Hours
+            From R30 • Ready in as little as 2 Hours
           </p>
           <Button
             size="lg"
@@ -103,7 +103,7 @@ const Home = () => {
         <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
           <div className="flex flex-col items-center">
             <Clock className="w-12 h-12 text-[#2C5F2D] mb-3" />
-            <div className="text-3xl font-extrabold text-[#2C5F2D] mb-1">2 Hours</div>
+            <div className="text-3xl font-extrabold text-[#2C5F2D] mb-1">2–3 Hours</div>
             <div className="text-gray-600 text-sm">Delivery Time</div>
           </div>
           <div className="flex flex-col items-center">
@@ -159,7 +159,7 @@ const Home = () => {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-5 h-5 text-[#2C5F2D] flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">3-hour turnaround (emergency)</span>
+                    <span className="text-sm">3-hour turnaround</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-5 h-5 text-[#2C5F2D] flex-shrink-0 mt-0.5" />
@@ -502,7 +502,7 @@ const Home = () => {
               </div>
               <h3 className="text-2xl font-bold text-[#2C5F2D] mb-4">We Create Your CV</h3>
               <p className="text-gray-600">
-                Our experts craft your professional CV using ATS-optimized templates. Ready in 2 hours.
+                Our experts craft your professional CV using ATS-optimized templates. Ready in as little as 2 hours (3 hours for the Emergency CV).
               </p>
             </div>
 
