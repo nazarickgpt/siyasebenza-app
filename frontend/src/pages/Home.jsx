@@ -26,36 +26,24 @@ const Home = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
-    // Create WhatsApp message
-    let message = `*New CV Order from Website*%0A%0A`;
-    message += `*Name:* ${formData.fullName}%0A`;
-    message += `*Phone:* ${formData.phone}%0A`;
-    message += `*Email:* ${formData.email}%0A`;
-    message += `*Package:* ${formData.package}%0A`;
-    message += `*Industry:* ${formData.industry}%0A`;
-    message += `*Experience:* ${formData.experience}%0A`;
-    if (formData.addons) {
-      message += `*Add-ons:* ${formData.addons}%0A`;
+    if (!formData.package || !formData.experience) {
+      return;
     }
-    if (formData.details) {
-      message += `*Details:* ${formData.details}%0A`;
-    }
-    
-    // Open WhatsApp
+    const lines = [
+      '*New CV Order from Website*',
+      '',
+      '*Name:* ' + formData.fullName,
+      '*Phone:* ' + formData.phone,
+      '*Email:* ' + formData.email,
+      '*Package:* ' + formData.package,
+      '*Industry:* ' + formData.industry,
+      '*Experience:* ' + formData.experience
+    ];
+    if (formData.addons) lines.push('*Add-ons:* ' + formData.addons);
+    if (formData.details) lines.push('*Details:* ' + formData.details);
+    const message = encodeURIComponent(lines.join('\n'));
     window.open(`https://wa.me/27653670112?text=${message}`, '_blank');
-    
-    // Reset form
-    setFormData({
-      fullName: '',
-      phone: '',
-      email: '',
-      package: '',
-      industry: '',
-      experience: '',
-      addons: '',
-      details: ''
-    });
+    setFormData({ fullName: '', phone: '', email: '', package: '', industry: '', experience: '', addons: '', details: '' });
   };
 
   const scrollToSection = (id) => {
@@ -171,7 +159,7 @@ const Home = () => {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-5 h-5 text-[#2C5F2D] flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">3-hour turnaround</span>
+                    <span className="text-sm">3-hour turnaround (emergency)</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-5 h-5 text-[#2C5F2D] flex-shrink-0 mt-0.5" />
@@ -706,11 +694,11 @@ const Home = () => {
               <div className="space-y-3 text-gray-300">
                 <div className="flex items-center gap-3">
                   <Phone className="w-5 h-5 text-[#FFB81C]" />
-                  <span>WhatsApp: +27653670112</span>
+                  <a href="https://wa.me/27653670112" target="_blank" rel="noopener noreferrer" className="hover:text-[#FFB81C]">WhatsApp: +27 65 367 0112</a>
                 </div>
                 <div className="flex items-center gap-3">
                   <Mail className="w-5 h-5 text-[#FFB81C]" />
-                  <span>siyasebenzacv@gmail.com</span>
+                  <a href="mailto:siyasebenzacv@gmail.com" className="hover:text-[#FFB81C]">siyasebenzacv@gmail.com</a>
                 </div>
                 <div className="flex items-center gap-3">
                   <MapPin className="w-5 h-5 text-[#FFB81C]" />
@@ -721,7 +709,7 @@ const Home = () => {
           </div>
 
           <div className="border-t border-gray-700 pt-8 text-center text-gray-400">
-            <p>© 2025 Siyasebenza CV Services. Helping KwaMashu thola umsebenzi.</p>
+            <p>© 2026 Siyasebenza CV Services. Helping KwaMashu thola umsebenzi.</p>
           </div>
         </div>
       </footer>
