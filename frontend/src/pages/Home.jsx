@@ -85,7 +85,7 @@ const Home = () => {
           <p className="text-lg md:text-xl mb-8 max-w-3xl mx-auto opacity-95">
             Professional CVs, LinkedIn Profiles & Job Applications for KwaMashu
             <br />
-            From R30 • Ready in as little as 2 Hours
+            From R30 • 2–3 Hours, Same Day Where Possible
           </p>
           <Button
             size="lg"
@@ -159,7 +159,7 @@ const Home = () => {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-5 h-5 text-[#2C5F2D] flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">3-hour turnaround</span>
+                    <span className="text-sm">2–3 hour turnaround, same day where possible</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-5 h-5 text-[#2C5F2D] flex-shrink-0 mt-0.5" />
@@ -206,7 +206,7 @@ const Home = () => {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-5 h-5 text-[#2C5F2D] flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">2-hour turnaround</span>
+                    <span className="text-sm">2–3 hour turnaround, same day where possible</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-5 h-5 text-[#2C5F2D] flex-shrink-0 mt-0.5" />
@@ -502,7 +502,7 @@ const Home = () => {
               </div>
               <h3 className="text-2xl font-bold text-[#2C5F2D] mb-4">We Create Your CV</h3>
               <p className="text-gray-600">
-                Our experts craft your professional CV using ATS-optimized templates. Ready in as little as 2 hours (3 hours for the Emergency CV).
+                Our experts craft your professional CV using ATS-optimized templates. Typically ready in 2–3 hours, same day where possible.
               </p>
             </div>
 
@@ -698,7 +698,7 @@ const Home = () => {
                 </div>
                 <div className="flex items-center gap-3">
                   <Mail className="w-5 h-5 text-[#FFB81C]" />
-                  <a href="mailto:siyasebenzacv@gmail.com" className="hover:text-[#FFB81C]">siyasebenzacv@gmail.com</a>
+                  <a href="mailto:ndumisonpn@gmail.com" className="hover:text-[#FFB81C]">ndumisonpn@gmail.com</a>
                 </div>
                 <div className="flex items-center gap-3">
                   <MapPin className="w-5 h-5 text-[#FFB81C]" />
