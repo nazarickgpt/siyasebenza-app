@@ -1,9 +1,224 @@
 {
   "date": "2027-01-02",
-  "generatedAt": "2027-01-01T23:35:55.372Z",
-  "total": 38,
+  "generatedAt": "2027-01-01T23:36:52.120Z",
+  "total": 33,
   "newToday": 0,
   "closingSoon": 3,
+  "expiredNoClosing": 0,
+  "firstSeenTracking": true,
+  "activeNoClosing": [
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1869",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1869",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1879",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1879",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1880",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1880",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1877",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1877",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1878",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1878",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1874",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1874",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1850",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1850",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1853",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1853",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1855",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1855",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1863",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1863",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1867",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1867",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1870",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1870",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1871",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1871",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1872",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1872",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1873",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1873",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1387",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1387",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1862",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1862",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1865",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1865",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1655",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1655",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1795",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1795",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1798",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1798",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1800",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1800",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1804",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1804",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1807",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1807",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1836",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1836",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1838",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1838",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1856",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1856",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1857",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1857",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1829",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1829",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    },
+    {
+      "sourceId": "ethekwini",
+      "id": "ethekwini-1671",
+      "link": "https://iabzbn.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1671",
+      "firstSeen": "2027-01-02",
+      "lastSeen": "2027-01-02"
+    }
+  ],
+  "retiredNoClosing": [],
   "sources": [
     {
       "id": "ethekwini",
@@ -11,7 +226,7 @@
       "ok": true,
       "secureTransport": true,
       "count": 30,
-      "lastVerifiedAt": "2027-01-01T23:35:51.205Z",
+      "lastVerifiedAt": "2027-01-01T23:36:37.846Z",
       "note": "30 employment vacancies; student funding and relief opportunities excluded"
     },
     {
@@ -20,17 +235,8 @@
       "ok": true,
       "secureTransport": true,
       "count": 3,
-      "lastVerifiedAt": "2027-01-01T23:35:55.257Z",
+      "lastVerifiedAt": "2027-01-01T23:36:52.111Z",
       "note": "3 live provincial vacancies"
-    },
-    {
-      "id": "remotive",
-      "name": "Remotive (remote)",
-      "ok": true,
-      "secureTransport": true,
-      "count": 5,
-      "lastVerifiedAt": "2027-01-01T23:35:55.366Z",
-      "note": "5 remote roles with worldwide, Africa, or South Africa eligibility"
     }
   ],
   "tip": {
