@@ -73,7 +73,7 @@ const Digest = ({ jobs = [], digest = null }) => {
     });
   };
 
-  const today = digest?.date || sastDate(now);
+  const today = sastDate(now);
 
   const fresh = useMemo(
     () => jobs.filter((j) => j.published && String(j.published).slice(0, 10) === today).sort((a, b) => String(b.published).localeCompare(String(a.published))),

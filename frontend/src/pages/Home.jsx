@@ -311,7 +311,7 @@ const Hero = ({ jobs, digest, onSearch }) => {
             <span className="absolute inline-flex h-full w-full rounded-full bg-[#2E9E5B] opacity-75 animate-ping" />
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#4ADE80]" />
           </span>
-          {openCount > 0 ? `${openCount} open jobs right now` : 'Checking today’s jobs'}
+          {openCount > 0 ? `${openCount} jobs on the board` : 'Browse the job board'}
           {dateLabel && <span className="text-white/50">· updated {dateLabel}</span>}
         </div>
 
@@ -323,7 +323,7 @@ const Hero = ({ jobs, digest, onSearch }) => {
 
         <p className="mt-5 sm:mt-6 text-base sm:text-xl text-white/80 max-w-2xl leading-relaxed animate-fade-up">
           Search vacancies from <strong className="text-white font-semibold">eThekwini Municipality</strong>,{' '}
-          approved employer posts and open job feeds. The board is scheduled to refresh daily; check the original advert before you apply.
+          approved employer posts and open job feeds. Check the update time and original advert before you apply.
         </p>
 
         <form onSubmit={submit} className="mt-7 sm:mt-8 max-w-2xl animate-fade-up">
@@ -663,14 +663,14 @@ const Home = () => {
       note: state === 'loading' ? 'Loading today’s list…' : 'Live on the board right now',
     },
     {
-      label: 'New today',
-      value: digest?.newToday ?? stats.fresh,
+      label: 'Recent jobs',
+      value: stats.fresh,
       icon: Sparkles,
-      note: 'Posted since yesterday’s refresh',
+      note: 'Posted within the last 3 days',
     },
     {
       label: 'Closing in 7 days',
-      value: digest?.closingSoon ?? stats.closing,
+      value: stats.closing,
       icon: Clock,
       note: 'Apply before the date passes',
     },
@@ -734,7 +734,7 @@ const Home = () => {
           <SectionHead
             step="02"
             kicker="Daily digest"
-            title="One short brief. Every morning."
+            title="Your job-search brief."
             sub="The jobs that are new today, the ones about to close, remote roles open to South Africa, and one tip worth knowing. Choose what you want to see — the digest remembers it on this phone."
           />
           <Digest jobs={jobs} digest={digest} />

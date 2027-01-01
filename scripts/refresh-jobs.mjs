@@ -158,7 +158,13 @@ function downloadCertificate(url, timeoutMs = 20000) {
         return reject(new Error(`Issuer certificate download failed: HTTP ${res.statusCode}`));
       }
       const chunks = [];
-      res.on('data', (c) => chunks.push(c));
+      let size = 0;
+      res.on('data', (c) => {
+        size += c.length;
+        if (size > 128 * 1024) res.destroy(new Error('Issuer certificate exceeds size limit'));
+        else chunks.push(c);
+      });
+      res.on('error', reject);
       res.on('end', () => resolvePromise(Buffer.concat(chunks)));
     });
     req.on('timeout', () => req.destroy(new Error('Issuer certificate download timed out')));
@@ -174,7 +180,7 @@ async function verifiedChainFor(host) {
   const aia = String(leaf.infoAccess || '').match(/CA Issuers - URI:(https?:\/\/[^\s,]+)/);
   if (!aia) throw new Error('No issuer certificate location in leaf certificate');
   const issuerUrl = new URL(aia[1]);
-  if (issuerUrl.protocol !== 'https:' && !/\.crt$/i.test(issuerUrl.pathname)) throw new Error('Unexpected issuer certificate location');
+  if (issuerUrl.hostname !== 'crt.sectigo.com' || issuerUrl.port || issuerUrl.username || issuerUrl.password || issuerUrl.pathname !== '/SectigoPublicServerAuthenticationCAOVR36.crt' || issuerUrl.search || issuerUrl.hash) throw new Error('Unexpected issuer certificate location');
   const buf = await downloadCertificate(aia[1]);
   const interPem = buf.toString('latin1').includes('BEGIN CERTIFICATE') ? buf.toString('latin1') : pemFromDer(buf);
   const inter = new X509Certificate(interPem);

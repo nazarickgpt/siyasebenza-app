@@ -61,7 +61,7 @@ const CARDS = [
     tag: 'Local',
     body: (
       <>
-        <p><strong>eThekwini Municipality</strong> advertises its own vacancies through its online careers portal. Our board is scheduled to check for updated listings daily.</p>
+        <p><strong>eThekwini Municipality</strong> advertises its own vacancies through its online careers portal. Check the original portal for the latest listings.</p>
         <p><strong>KwaZulu-Natal Provincial Government</strong> departments and public entities advertise on the S'thesha Waya-Waya e-Recruitment portal. Register for a free account, then apply for the post using its reference number.</p>
       </>
     ),

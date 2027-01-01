@@ -282,7 +282,7 @@ const JobBoard = ({ jobs = [], state = 'ready', meta = null, onReload }) => {
           <Briefcase className="w-12 h-12 text-[#0F3D2E] mx-auto mb-3" />
           <h3 className="text-xl font-extrabold text-[#0F3D2E] mb-2">No open jobs listed right now</h3>
           <p className="text-gray-600 max-w-xl mx-auto mb-5">
-            Approved jobs are added to the board, which is scheduled to refresh daily.
+            Approved jobs are added to the board as they become available.
             In the meantime, search the big boards directly:
           </p>
           <div className="flex flex-wrap justify-center gap-2">

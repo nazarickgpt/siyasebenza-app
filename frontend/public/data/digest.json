@@ -1,6 +1,6 @@
 {
   "date": "2027-01-02",
-  "generatedAt": "2027-01-01T23:01:54.397Z",
+  "generatedAt": "2027-01-01T23:06:03.261Z",
   "total": 38,
   "newToday": 0,
   "closingSoon": 3,
@@ -11,7 +11,7 @@
       "ok": true,
       "secureTransport": true,
       "count": 30,
-      "lastVerifiedAt": "2027-01-01T23:01:50.359Z",
+      "lastVerifiedAt": "2027-01-01T23:05:59.660Z",
       "note": "30 employment vacancies; student funding and relief opportunities excluded"
     },
     {
@@ -20,7 +20,7 @@
       "ok": true,
       "secureTransport": true,
       "count": 3,
-      "lastVerifiedAt": "2027-01-01T23:01:54.313Z",
+      "lastVerifiedAt": "2027-01-01T23:06:03.162Z",
       "note": "3 live provincial vacancies"
     },
     {
@@ -29,7 +29,7 @@
       "ok": true,
       "secureTransport": true,
       "count": 5,
-      "lastVerifiedAt": "2027-01-01T23:01:54.375Z",
+      "lastVerifiedAt": "2027-01-01T23:06:03.243Z",
       "note": "5 remote roles with worldwide, Africa, or South Africa eligibility"
     }
   ],
