@@ -1,0 +1,81 @@
+name: Daily job refresh and Pages deploy
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-deploy-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  refresh-and-deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Fetch current Pages branch
+        run: git fetch origin gh-pages:refs/remotes/origin/gh-pages
+
+      - name: Reuse previously published job data
+        shell: bash
+        run: |
+          mkdir -p frontend/public/data
+          for file in jobs.json digest.json; do
+            if git cat-file -e "refs/remotes/origin/gh-pages:data/$file" 2>/dev/null; then
+              git show "refs/remotes/origin/gh-pages:data/$file" > "$RUNNER_TEMP/$file"
+              cp "$RUNNER_TEMP/$file" "frontend/public/data/$file"
+            fi
+          done
+
+      - name: Install frontend dependencies
+        run: npm ci --legacy-peer-deps
+        working-directory: frontend
+
+      - name: Refresh published job data
+        run: node scripts/refresh-jobs.mjs
+
+      - name: Build the site
+        run: CI=true GENERATE_SOURCEMAP=false npm run build
+        working-directory: frontend
+
+      - name: Prepare gh-pages worktree
+        run: git worktree add --detach "$RUNNER_TEMP/gh-pages" refs/remotes/origin/gh-pages
+
+      - name: Deploy without overwriting concurrent branch changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          deploy_dir="$RUNNER_TEMP/gh-pages"
+          find "$deploy_dir" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf -- {} +
+          cp -a frontend/build/. "$deploy_dir/"
+          touch "$deploy_dir/.nojekyll"
+          git -C "$deploy_dir" add --all
+          if git -C "$deploy_dir" diff --cached --quiet; then
+            echo "The built site is unchanged; nothing to deploy."
+            exit 0
+          fi
+          git -C "$deploy_dir" config user.name "github-actions[bot]"
+          git -C "$deploy_dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$deploy_dir" commit -m "Deploy refreshed site"
+          git -C "$deploy_dir" push origin HEAD:refs/heads/gh-pages
