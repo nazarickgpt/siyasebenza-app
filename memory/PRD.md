@@ -87,7 +87,7 @@ Build a professional landing page for Siyasebenza CV Services - a CV writing ser
 
 ## Contact Configuration
 - **WhatsApp:** +27653670112
-- **Email:** siyasebenzacv@gmail.com
+- **Email:** Siyasebenza.careers@gmail.com
 - **Service Area:** KwaMashu, Inanda, Ntuzuma
 
 ---
