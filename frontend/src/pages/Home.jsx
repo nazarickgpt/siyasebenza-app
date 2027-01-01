@@ -1093,7 +1093,7 @@ const Home = () => {
                 <span className="font-display font-extrabold text-2xl text-[#FFB81C]">Siyasebenza</span>
               </div>
               <p className="text-white/70 leading-relaxed text-sm">
-                Professional CV services and a daily job board for KwaMashu and surrounding areas. We help you get hired
+                Professional CV services and a job board for KwaMashu and surrounding areas. We help you get hired
                 faster with ATS-optimised CVs, honest job leads and job search support.
               </p>
             </div>
