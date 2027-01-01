@@ -42,7 +42,7 @@ const JobBoard = ({ jobs = [], state = 'ready', meta = null, onReload }) => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [justLogged, setJustLogged] = useState({});
 
-  // Hero "job match" chips send a search here.
+  // Home search and quick cards send searches and filters here.
   useEffect(() => {
     const handler = (e) => {
       const q = e?.detail?.query || '';
@@ -55,8 +55,29 @@ const JobBoard = ({ jobs = [], state = 'ready', meta = null, onReload }) => {
       setSavedOnly(false);
       setVisibleCount(PAGE_SIZE);
     };
+    const filterHandler = (e) => {
+      const d = e?.detail || {};
+      if (typeof d.query === 'string') setQuery(d.query);
+      if (d.clearFilters) {
+        setQuery('');
+        setCategory('All');
+        setArea('All');
+        setSource('All');
+        setClosingSoon(false);
+        setRemoteOnly(false);
+        setSavedOnly(false);
+      }
+      if (d.closingSoon) setClosingSoon(true);
+      if (d.savedOnly) setSavedOnly(true);
+      if (d.remoteOnly) setRemoteOnly(true);
+      setVisibleCount(PAGE_SIZE);
+    };
     window.addEventListener('sya:jobsearch', handler);
-    return () => window.removeEventListener('sya:jobsearch', handler);
+    window.addEventListener('sya:jobfilter', filterHandler);
+    return () => {
+      window.removeEventListener('sya:jobsearch', handler);
+      window.removeEventListener('sya:jobfilter', filterHandler);
+    };
   }, []);
 
   useEffect(() => {
@@ -222,7 +243,7 @@ const JobBoard = ({ jobs = [], state = 'ready', meta = null, onReload }) => {
           </label>
           <label className="flex items-center gap-2 pt-1 cursor-pointer">
             <input type="checkbox" checked={closingSoon} onChange={(e) => setClosingSoon(e.target.checked)} className="w-5 h-5 accent-[#0F3D2E]" />
-            <span className="font-semibold text-[#0F3D2E]">Closing in 7 days</span>
+            <span className="font-semibold text-[#0F3D2E]">Closing in 7 days <span className="font-normal text-[#3B4A44]/70">(where a closing date is listed)</span></span>
           </label>
           <label className="flex items-center gap-2 pt-1 cursor-pointer">
             <input type="checkbox" checked={remoteOnly} onChange={(e) => setRemoteOnly(e.target.checked)} className="w-5 h-5 accent-[#0F3D2E]" />

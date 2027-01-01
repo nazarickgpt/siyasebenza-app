@@ -168,14 +168,14 @@ const CARDS = [
     body: (
       <>
         <p>Keep it to <strong>1–2 pages</strong>. Put your name, the job you want, phone, email and area at the top. Newest job first. Use numbers in your bullet points: "helped 60+ customers a day" beats "good with customers".</p>
-        <p>Copy the main words from the job advert into your skills section, check your spelling, and save it as a PDF with your name in the file name. Use the <a href="#cv-check" className="font-bold text-[#0F3D2E] underline underline-offset-2">CV strength check</a> to see what to fix.</p>
+        <p>Copy the main words from the job advert into your skills section, check your spelling, and save it as a PDF with your name in the file name. Use the CV strength check to see what to fix.</p>
       </>
     ),
     links: [],
   },
 ];
 
-const Toolkit = () => {
+const Toolkit = ({ onNavigate }) => {
   const state = useQuest();
   const [open, setOpen] = useState({ documents: true });
 
@@ -202,6 +202,9 @@ const Toolkit = () => {
             {isOpen && (
               <div className="px-4 pb-4 sm:pl-[4.25rem]">
                 <div className="text-sm text-gray-700 leading-relaxed space-y-2">{card.body}</div>
+                {card.id === 'cv' && (
+                  <button onClick={() => onNavigate?.('quest', { tab: 'cv' })} className="mt-3 text-sm font-bold text-[#0F3D2E] underline underline-offset-2">Open CV strength check</button>
+                )}
                 {card.links.length > 0 && (
                   <div className="flex flex-wrap gap-2 mt-3">
                     {card.links.map(([label, href]) => (

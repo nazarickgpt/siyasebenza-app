@@ -28,13 +28,17 @@ const STATUS_STYLE = {
   'No reply': 'bg-gray-100 text-gray-600',
 };
 
-const Quest = () => {
+const Quest = ({ onNavigate, tabRequest }) => {
   const state = useQuest();
   const [tab, setTab] = useState('missions');
   const day = todayKey();
   const missions = useMemo(() => missionsForDay(day), [day]);
   const level = levelInfo(state.xp || 0);
   const panelRef = useRef(null);
+
+  useEffect(() => {
+    if (tabRequest?.tab) setTab(tabRequest.tab);
+  }, [tabRequest]);
 
   // Celebrate XP gains with a little pop.
   const prevXp = useRef(state.xp);
@@ -75,9 +79,10 @@ const Quest = () => {
     if (tabFor[m.id]) {
       setTab(tabFor[m.id]);
       setTimeout(() => panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
-    } else {
-      const el = document.querySelector(m.href);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (m.id === 'save') {
+      onNavigate?.('jobs');
+    } else if (m.id === 'read') {
+      onNavigate?.('toolkit');
     }
   };
 
@@ -330,8 +335,8 @@ const Quest = () => {
             {cvDone === CV_ITEMS.length && (
               <div className="mt-5 rounded-2xl bg-[#0F3D2E] text-white p-5">
                 <p className="font-extrabold text-lg">CV Ready badge unlocked!</p>
-                <p className="text-white/80 text-sm mt-1">Want a professional rewrite that passes ATS screening? CVs start from R30 and are delivered in 2–3 hours, same day where possible.</p>
-                <a href="#order" className="inline-block mt-3 bg-[#FFB81C] text-[#1a1a1a] font-extrabold px-5 py-2.5 rounded-full">Order your CV</a>
+                <p className="text-white/80 text-sm mt-1">Keep going with a free CV template and practical CV tips.</p>
+                <button onClick={() => onNavigate?.('cv')} className="mt-3 inline-block bg-[#FFB81C] text-[#1a1a1a] font-extrabold px-5 py-2.5 rounded-full">Explore CV help</button>
               </div>
             )}
           </div>

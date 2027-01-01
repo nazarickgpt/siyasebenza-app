@@ -354,3 +354,9 @@ body {
         animation: none !important;
     }
 }
+
+/* Phone-first Siyasebenza app shell. */
+.sya-shell {
+    min-height: 100vh;
+    min-height: 100dvh;
+}

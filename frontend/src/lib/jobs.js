@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 // Approved vacancies come live from MotherBox's public "Approved to publish" sheet.
 // The daily refresh script (scripts/refresh-jobs.mjs) writes data/jobs.json from official
-// public feeds (eThekwini Municipality, KZN Government e-Recruitment, Remotive).
+// public feeds (eThekwini Municipality and KZN Government e-Recruitment).
 export const SHEET_CSV_URL =
   'https://docs.google.com/spreadsheets/d/1ziAQ_18Suqk3EcTqWY3mU-ZNxovJB4yf74YCKemtQI4/gviz/tq?tqx=out:csv&sheet=Approved%20to%20publish';
 export const LOCAL_JOBS_URL = 'data/jobs.json';
@@ -20,7 +20,6 @@ const SOURCE_BY_HOST = [
   ['gov.za', 'Government'],
   ['oraclecloud.com', 'eThekwini Municipality'],
   ['eservices.gov.za', 'KZN Government e-Recruitment'],
-  ['remotive.com', 'Remotive'],
 ];
 
 function safeHttpsUrl(value) {
@@ -55,7 +54,6 @@ export function sourceShort(label) {
   if (!label) return 'source';
   if (/eThekwini/i.test(label)) return 'eThekwini';
   if (/KZN Government/i.test(label)) return 'KZN portal';
-  if (/Remotive/i.test(label)) return 'Remotive';
   if (/Siyasebenza/i.test(label)) return 'Siyasebenza';
   return label.replace(/\s+(Municipality|e-Recruitment)$/i, '');
 }
@@ -339,9 +337,6 @@ export async function loadJobs() {
           ...j,
           link: safeHttpsUrl(j.link),
           apply: safeHttpsUrl(j.apply),
-          area: j.sourceId === 'remotive' && /open worldwide/i.test(j.area || '')
-            ? 'Remote — confirm location eligibility in the source listing'
-            : j.area,
         }));
         meta.feedCount = feedJobs.length;
       }

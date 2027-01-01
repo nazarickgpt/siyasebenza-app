@@ -1,66 +1,39 @@
-# Siyasebenza CV Services
+# Siyasebenza
 
-Live site: https://nazarickgpt.github.io/siyasebenza-app/
+Live app: https://nazarickgpt.github.io/siyasebenza-app/
+Contact: WhatsApp +27 65 367 0112 · Siyasebenza.careers@gmail.com
 
-A CV writing and job application service based in KwaMashu, Durban, serving KwaMashu, Inanda and Ntuzuma. The site is a single-page React app with a WhatsApp order form.
+Siyasebenza is a phone-first, free local job-finding app for KwaMashu, Inanda, Ntuzuma, Phoenix, Durban and KZN. Visitors can browse local gigs separately from company jobs, save and search jobs, use Career Quest and the free CV templates, and explore a calendar and local forecast. Saved jobs, progress, personal dates and calendar reminders are stored only in the visitor's browser on that device. These saved reminders are not automatic notifications; visitors can add a date to Google Calendar for its reminders. Clearing browser storage removes device-only data.
 
-## Services and prices
+## Local gigs: how to approve a post
 
-| Package | Price | Includes |
-|---------|-------|----------|
-| Emergency CV | R30 | 3-hour turnaround |
-| Professional Package | R50 | Professional CV + cover letter |
-| Complete Job Kit | R80 | CV, cover letter and job application help |
-| Career Transformation | R150 | Full package |
+1. Posters use the free [local gig form](https://docs.google.com/forms/d/e/1FAIpQLScW-sW8QHmN-7l1REgh0YjOPGRa8w5HRzxtzMqT1rwBvknNCA/viewform). Responses, including the poster's private name and number, arrive in the private [gig responses sheet](https://docs.google.com/spreadsheets/d/1mY5pcUifAZvycge-bkjWJrebxNGksk8gDrYgt7sxDY4/edit) owned by `ndumisonpn@gmail.com`. This is separate from the employer vacancy form and existing jobs sheet.
+2. Contact a first-time poster by phone or WhatsApp and check the job, area, day/time, pay, payment timing, duties and equipment. Never ask a worker to pay for a gig. Do not publish until Ndumiso approves.
+3. Copy **only approved public information** into the [public approved-gigs sheet](https://docs.google.com/spreadsheets/d/1zH7LToOovt4QM4MX4WhvFpgOz85z9xlv4YSX1WEvkQg/edit), tab `Gigs approved`. This whole file is publicly readable; never put any phone number, private full name, email, private response or other sensitive details anywhere in it. The columns are `title`, `area`, `when`, `people`, `details`, `pay`, `poster_first_name`, `approved_date`, `expiry_date`, `contact_confirmed`.
+4. Enter dates as `YYYY-MM-DD`, including the approval date. An empty expiry defaults to seven days after approval; past-expiry entries are hidden by the app. Put `true` in `contact_confirmed` only after making contact. This is not business verification. Visitors reply or report through Siyasebenza WhatsApp, not the poster's private number. Manually remove any post from the public sheet if necessary.
 
-Add-ons: job application R20 each, interview prep R40, monthly job alerts R50/month, reference letter R30.
+There is no automatic approval, no automatic transfer from private responses and no payment taken on the site. The 05:00 company-job refresh does not modify the gigs sheet.
 
-## Project structure
+## Company jobs and employer form
 
-- `frontend/` — React app (CRA + craco + Tailwind + shadcn UI), all site content in `frontend/src/pages/Home.jsx`
-- `frontend/public/index.html` — page title, description and social preview tags
-- `backend/` — FastAPI scaffold from the original build; not used by the live site
-- `memory/PRD.md` — original product brief
+The company board merges approved rows from the existing public `Approved to publish` Google Sheet with the refresh-generated `frontend/public/data/jobs.json`. The approved-sheet structure is unchanged. The board supports filters, saved cards and links to original listings; LinkedIn and Indeed searches open externally. The employer "Post a job" button opens [Form B](https://docs.google.com/forms/d/e/1FAIpQLSc6qAU72G-mfe3rHLfevbiGnIxKT8XdffaP1SyQ90XE2n4fKw/viewform), which is linked to the existing watched responses Sheet. Submissions are reviewed before publication.
 
-## How the order form works
+## Refresh and sources
 
-The form builds a WhatsApp message and opens `wa.me/27653670112` with the message ready to send. No server or database is needed.
+`.github/workflows/daily-refresh.yml` runs at 03:00 UTC (05:00 South Africa time), on manual dispatch, and on pushes to `main`. It restores the previously published data, runs `node scripts/refresh-jobs.mjs`, builds the frontend and deploys the build to `gh-pages` without forcing concurrent branch changes. **Push source changes to `main` only**; do not manually push `gh-pages`.
 
-## To rebuild and redeploy
+The refresh fetches eThekwini Municipality's careers API and the KZN e-Recruitment portal. KZN jobs link to individual vacancy adverts. Remotive is not used. Listings without closing dates retain a first-seen date and expire after 30 days; the app also withholds a feed snapshot older than 36 hours. Source failures are recorded in `data/digest.json`; the KZN portal's incomplete certificate chain is verified before use. LinkedIn, Indeed and other third-party searches are outbound links, not copied feeds.
 
-```
+South African public holidays come from Nager.Date and are saved in `data/calendar.json` for the current and following year during the same refresh. The calendar shows job closing dates **where known**, not all closing dates. Once-off declared holidays may be absent. Personal dates and saved reminders are device-only.
+
+Weather data is supplied and credited to Open-Meteo, with a refresh button and short device cache. Its free non-commercial service is suitable only while this site remains non-commercial: before introducing the proposed paid subscription, obtain appropriate commercial terms or remove/replace the forecast.
+
+## Development
+
+```sh
 cd frontend
-npm install --legacy-peer-deps
-npm run build
+npm ci --legacy-peer-deps
+CI=true GENERATE_SOURCEMAP=false npm run build
 ```
 
-Then push the contents of `frontend/build/` to the `gh-pages` branch (GitHub Pages serves that branch). The repo is public so GitHub Pages can serve it on the free plan.
-
-## Contact
-
-- WhatsApp / phone: +27 65 367 0112
-- Email: Siyasebenza.careers@gmail.com
-
-## Job board, daily digest, career quest and toolkit (Jan 2027)
-
-The single-page site (`frontend/src/pages/Home.jsx`) now has five parts:
-
-- **Jobs board** (`components/JobBoard.jsx`) — search, category chips, area/source/sort filters, save (localStorage), "I applied" logging, WhatsApp share, and an **Apply on {source}** button that opens the original employer or portal page. It also links out to LinkedIn and Indeed searches; their listings are never copied into our data. Data comes from `lib/jobs.js`: the approved Google Sheet CSV (`SHEET_CSV_URL`, tab "Approved to publish") merged with the daily-refreshed feed in `frontend/public/data/jobs.json`. Closed listings are hidden. Only fresh snapshots (generated in the last 36 hours, per `data/digest.json`) are trusted.
-- **Daily digest** (`components/Digest.jsx`) — new today, closing within 7 days, remote roles and a tip of the day, with viewer toggles stored on the device. "Get it on WhatsApp" opens a ready-made message to +27 65 367 0112 for manual list management; there is no automated email/WhatsApp delivery yet.
-- **Career quest** (`components/Quest.jsx`, `lib/quest.js`) — XP, levels, badges and a daily streak awarded for real steps: saving jobs, logging applications, CV checklist items, interview practice, scam-spotting answers and reading toolkit cards. Everything is stored in the visitor's browser only.
-- **SA job-seeker toolkit** (`components/Toolkit.jsx`) — documents, Z83, eThekwini/KZN portals, national minimum wage, UIF, SA Youth, YES, scam warnings, big job boards, CV rules, with links to official sources.
-- **Free templates** — `frontend/public/templates/` holds the Professional, Graduate and Trades CV templates as `.docx` and `.pdf`.
-
-### Daily refresh
-
-- `scripts/refresh-jobs.mjs` pulls live vacancies from openly published feeds: eThekwini Municipality's careers API, the KZN Government e-Recruitment portal and Remotive (remote roles open to South Africa). It writes `frontend/public/data/jobs.json` and `frontend/public/data/digest.json`. If a source fails, that source's cached listings are withheld and the digest records the source as unavailable. Listings without a verified source link are dropped. The KZN portal omits its intermediate TLS certificate, so the script completes and cryptographically verifies the chain (leaf to issuer to a trusted root) before requesting the page; any verification failure leaves the source off.
-- The GitHub Actions workflow (`.github/workflows/daily-refresh.yml`) runs at 03:00 UTC (05:00 SAST) daily, on manual dispatch, and on pushes to `main`: it restores the last published data, runs the refresh, builds the frontend and pushes `frontend/build` to `gh-pages` (with `.nojekyll`). Only `contents: write` is granted; pushes are non-force so a concurrent `gh-pages` change is not overwritten. GitHub Pages then publishes the refreshed branch.
-- Indeed, PNet, CareerJunction, Careers24 and LinkedIn do not offer free public feeds and forbid scraping, so they appear only as outbound search links.
-
-### Employer form
-
-The "Post a job (free)" button opens the Siyasebenza employer form (Google Form `1pHqZLpLW0XAyz74gI2ewlSMiohcfXWB9Ig9WT-0TfEg`, public link in `EMPLOYER_FORM_URL` in `lib/jobs.js`). That form is the one connected to the responses Sheet that the MotherBox watcher reads; approved rows are copied into "Approved to publish". Nothing publishes automatically.
-
-### Job object fields
-
-title, employer, type, area, description, requirements, pay, payPeriod, closing (YYYY-MM-DD), link, apply, published, estimated (true/false), plus `sourceId`, `source`, `sourceLabel`, `category`, `remote` added by the refresh script.
+The frontend uses React, CRA, craco and Tailwind. `frontend/public/templates/` contains the free CV templates. `backend/` is an unused scaffold. Do not put credentials or private gig responses in the repository.

@@ -5,7 +5,6 @@
  * Pulls ONLY openly published, official job feeds (no scraping of LinkedIn, Indeed or PNet):
  *   1. eThekwini Municipality careers (Oracle Recruiting public API)
  *   2. KZN Provincial Government e-Recruitment portal (public vacancy list + advert PDFs)
- *   3. Remotive public API (remote roles whose stated locations include South Africa/Africa/worldwide)
  *
  * Approved vacancies from MotherBox's "Approved to publish" Google Sheet are read live by the
  * website itself and are NOT touched here.
@@ -13,6 +12,7 @@
  * Writes:
  *   frontend/public/data/jobs.json    (array of job objects, compatible with JobBoard.jsx)
  *   frontend/public/data/digest.json  (daily digest metadata, source health and tip of the day)
+ *   frontend/public/data/calendar.json (South African public holidays for the current and next year)
  *
  * If a source fails, cached listings from that source are withheld rather than represented
  * as current. Nothing is ever invented: every listing comes from its source.
@@ -21,6 +21,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
 import https from 'node:https';
 import http from 'node:http';
 import tls from 'node:tls';
@@ -31,6 +32,7 @@ const ROOT = resolve(__dirname, '..');
 const DATA_DIR = resolve(ROOT, 'frontend/public/data');
 const JOBS_FILE = resolve(DATA_DIR, 'jobs.json');
 const DIGEST_FILE = resolve(DATA_DIR, 'digest.json');
+const CALENDAR_FILE = resolve(DATA_DIR, 'calendar.json');
 
 const SAST_OFFSET_MS = 2 * 60 * 60 * 1000;
 const UA = 'SiyasebenzaJobsBot/1.0 (https://nazarickgpt.github.io/siyasebenza-app/; public vacancy feeds)';
@@ -221,6 +223,132 @@ function httpsGetTextWithCa(host, path, ca, timeoutMs = 45000, redirects = 0) {
   });
 }
 
+function httpsGetBufferWithCa(host, path, ca, timeoutMs = 30000, redirects = 0) {
+  return new Promise((resolvePromise, reject) => {
+    const req = https.request(
+      { host, servername: host, port: 443, path, headers: { 'User-Agent': UA, Accept: 'application/pdf' }, ca, rejectUnauthorized: true },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects < 3) {
+          res.resume();
+          let next;
+          try { next = new URL(res.headers.location, `https://${host}${path}`); } catch (err) { return reject(new Error('Invalid advert PDF redirect')); }
+          if (!httpsUrl(next.href, ['eservices.gov.za'])) return reject(new Error('Unexpected off-host or insecure advert PDF redirect'));
+          return resolvePromise(httpsGetBufferWithCa(next.hostname, next.pathname + next.search, ca, timeoutMs, redirects + 1));
+        }
+        if (res.statusCode !== 200) { res.resume(); return reject(new Error(`Advert PDF HTTP ${res.statusCode}`)); }
+        if (!res.socket.authorized) { res.resume(); return reject(new Error('Advert PDF TLS socket was not authorised')); }
+        if (!/application\/pdf/i.test(res.headers['content-type'] || '')) { res.resume(); return reject(new Error('Advert response was not a PDF')); }
+        const chunks = [];
+        let size = 0;
+        res.on('data', (chunk) => {
+          size += chunk.length;
+          if (size > 8 * 1024 * 1024) res.destroy(new Error('Advert PDF exceeds 8 MB limit'));
+          else chunks.push(chunk);
+        });
+        res.on('error', reject);
+        res.on('end', () => resolvePromise(Buffer.concat(chunks)));
+      }
+    );
+    req.setTimeout(timeoutMs, () => req.destroy(new Error('Advert PDF request timed out')));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+async function fetchKznPdf(value, timeoutMs = 25000) {
+  const url = httpsUrl(value, ['eservices.gov.za']);
+  if (!url) throw new Error('Invalid KZN advert PDF URL');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    let response;
+    try {
+      response = await fetch(url, {
+        signal: controller.signal,
+        headers: { 'User-Agent': UA, Accept: 'application/pdf' },
+      });
+    } catch (err) {
+      const code = `${err?.code || ''} ${err?.cause?.code || ''} ${err?.message || ''}`;
+      if (!/CERT|UNABLE_TO_VERIFY|leaf[_ ]signature|SELF_SIGNED|ERR_TLS/i.test(code)) throw err;
+      const requested = new URL(url);
+      const ca = await verifiedChainFor(requested.hostname);
+      const pdf = await httpsGetBufferWithCa(requested.hostname, requested.pathname + requested.search, ca, timeoutMs);
+      if (pdf.length < 5 || pdf.subarray(0, 5).toString('ascii') !== '%PDF-') throw new Error('Advert response did not contain a valid PDF header');
+      return pdf;
+    }
+    if (!response.ok) throw new Error(`Advert PDF HTTP ${response.status}`);
+    if (!httpsUrl(response.url, ['eservices.gov.za'])) throw new Error('Unexpected off-host or insecure advert PDF redirect');
+    if (!/application\/pdf/i.test(response.headers.get('content-type') || '')) throw new Error('Advert response was not a PDF');
+    if (!response.body) throw new Error('Advert PDF response had no body');
+    const chunks = [];
+    let size = 0;
+    const reader = response.body.getReader();
+    while (true) {
+      const { done, value: chunk } = await reader.read();
+      if (done) break;
+      size += chunk.byteLength;
+      if (size > 8 * 1024 * 1024) {
+        await reader.cancel();
+        throw new Error('Advert PDF exceeds 8 MB limit');
+      }
+      chunks.push(Buffer.from(chunk));
+    }
+    const pdf = Buffer.concat(chunks);
+    if (pdf.length < 5 || pdf.subarray(0, 5).toString('ascii') !== '%PDF-') throw new Error('Advert response did not contain a valid PDF header');
+    return pdf;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+let pdftotextUnavailable = false;
+async function extractPdfText(pdf, timeoutMs = 15000) {
+  if (pdftotextUnavailable) return '';
+  return new Promise((resolvePromise) => {
+    let settled = false;
+    let output = '';
+    let stderr = '';
+    const child = spawn('pdftotext', ['-layout', '-', '-'], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const finish = (text) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolvePromise(text);
+    };
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      console.warn('[warn] KZN advert PDF text extraction timed out');
+      finish('');
+    }, timeoutMs);
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      output += chunk;
+      if (output.length > 1024 * 1024) {
+        child.kill('SIGKILL');
+        console.warn('[warn] KZN advert PDF text exceeded 1 MB; ignoring extracted text');
+        finish('');
+      }
+    });
+    child.stderr.on('data', (chunk) => { if (stderr.length < 16000) stderr += chunk; });
+    child.on('error', (err) => {
+      if (err.code === 'ENOENT') {
+        pdftotextUnavailable = true;
+        console.warn('[warn] pdftotext is not installed; KZN advert PDFs will remain links but their text fields will be omitted');
+      } else {
+        console.warn(`[warn] Could not start pdftotext: ${err.message}`);
+      }
+      finish('');
+    });
+    child.on('close', (code) => {
+      if (code !== 0 && !settled) console.warn(`[warn] pdftotext failed for a KZN advert${stderr.trim() ? `: ${truncate(stderr, 220)}` : ''}`);
+      finish(code === 0 ? output : '');
+    });
+    child.stdin.on('error', () => {});
+    child.stdin.end(pdf);
+  });
+}
+
 /** Category buckets used for filtering on the site. */
 function categorise(title = '', description = '') {
   const t = `${title} ${description}`.toLowerCase();
@@ -312,6 +440,8 @@ function parseKznRows(html) {
     let c;
     while ((c = tdRe.exec(row))) cells.push(clean(c[1]));
     const idMatch = row.match(/name="item\.ID"[^>]*value="(\d+)"/i) || row.match(/value="(\d+)"[^>]*name="item\.ID"/i);
+    const viewMatch = row.match(/href="([^"]*ViewVacancyForApplying\/\d+)"/i);
+    const downloadMatch = row.match(/href="([^"]*DownloadVacancyAd\/\d+)"/i);
     if (cells.length >= 8) {
       rows.push({
         ref: cells[0],
@@ -323,6 +453,8 @@ function parseKznRows(html) {
         posted: cells[6],
         closing: cells[7],
         id: idMatch ? idMatch[1] : '',
+        viewPath: viewMatch ? viewMatch[1] : '',
+        downloadPath: downloadMatch ? downloadMatch[1] : '',
       });
     }
   }
@@ -345,6 +477,188 @@ function titleCaseDept(value) {
     .join(' ');
 }
 
+function parseKznAdvertDate(value) {
+  const text = clean(value);
+  let match = text.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})\b/);
+  if (match) {
+    const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    const month = monthNames.findIndex((name) => name === match[2].slice(0, 3).toLowerCase()) + 1;
+    if (month) {
+      const result = `${match[3]}-${String(month).padStart(2, '0')}-${String(match[1]).padStart(2, '0')}`;
+      return validDateString(result) ? result : '';
+    }
+  }
+  match = text.match(/\b(\d{4})[/-](\d{1,2})[/-](\d{1,2})\b/);
+  if (match) {
+    const result = `${match[1]}-${String(match[2]).padStart(2, '0')}-${String(match[3]).padStart(2, '0')}`;
+    return validDateString(result) ? result : '';
+  }
+  match = text.match(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/);
+  if (match) {
+    const result = `${match[3]}-${String(match[2]).padStart(2, '0')}-${String(match[1]).padStart(2, '0')}`;
+    return validDateString(result) ? result : '';
+  }
+  return '';
+}
+
+function advertSection(text, startPattern, endPattern, maxLength) {
+  const start = startPattern.exec(text);
+  if (!start) return '';
+  const contentStart = start.index + start[0].length;
+  const tail = text.slice(contentStart);
+  const end = endPattern.exec(tail);
+  return clean(end ? tail.slice(0, end.index) : tail).slice(0, maxLength);
+}
+
+function parseKznAdvertText(rawText) {
+  const text = clean(rawText);
+  if (!text) return {};
+  const fieldStop = /\s+(?=(?:Advert Reference Number|Job Title|Job Level|Vacancy Type|Salary|Department|Component|Employment Type|Center|Centre|Number Of Posts)\s*:)/i;
+  const salary = advertSection(text, /\bSalary\s*:\s*/i, fieldStop, 240);
+  const centre = advertSection(text, /\b(?:Center|Centre)\s*:\s*/i, /\s+(?=(?:Number Of Posts|Duties(?:\/Responsibilities)?|Qualifications and Experience|Additional Information|How to apply|Closing Date)\s*:)/i, 240);
+  const duties = advertSection(text, /\bDuties(?:\/Responsibilities| and Responsibilities)?\s*:\s*/i, /\s+(?=(?:Qualifications and Experience|Essential Knowledge|Additional Information|How to apply|Closing Date|DISCLAIMER)\b)/i, 5000);
+  const qualifications = advertSection(text, /\bQualifications and Experience\s*:\s*/i, /\s+(?=(?:Essential Knowledge|Additional Information|How to apply|Closing Date|DISCLAIMER)\b)/i, 4000);
+  const howToApply = advertSection(text, /\bHow to apply\s*:?\s*/i, /\s+(?=(?:Closing Date|DISCLAIMER)\b)/i, 2500);
+  const closingMatch = text.match(/\bClosing Date\s*:\s*([^\n]{1,40})/i);
+  return {
+    salary,
+    centre,
+    duties,
+    qualifications,
+    howToApply,
+    closing: closingMatch ? parseKznAdvertDate(closingMatch[1]) : '',
+  };
+}
+
+async function mapLimit(items, limit, mapper) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      results[index] = await mapper(items[index], index);
+    }
+  }));
+  return results;
+}
+
+function lifecycleKey(job) {
+  const identity = job?.id ? String(job.id) : String(job?.link || '').toLowerCase();
+  return `${String(job?.sourceId || '')}:${identity}`;
+}
+
+function trackJobLifecycle(jobs, previousJobs, previousActive, previousRetired, today) {
+  const prevById = new Map();
+  const prevByLink = new Map();
+  previousJobs.forEach((job) => {
+    if (job?.id) prevById.set(String(job.id), job);
+    if (job?.link) prevByLink.set(String(job.link).toLowerCase(), job);
+  });
+
+  const activeByKey = new Map();
+  for (const record of previousActive) {
+    if (!record || !record.sourceId || !record.id) continue;
+    const firstSeen = validDateString(record.firstSeen) ? String(record.firstSeen).slice(0, 10) : '';
+    const lastSeen = validDateString(record.lastSeen) ? String(record.lastSeen).slice(0, 10) : '';
+    if (!firstSeen || !lastSeen) continue;
+    const cleanRecord = {
+      sourceId: String(record.sourceId),
+      id: String(record.id),
+      link: String(record.link || ''),
+      firstSeen,
+      lastSeen,
+    };
+    activeByKey.set(lifecycleKey(cleanRecord), cleanRecord);
+  }
+
+  const retiredByKey = new Map();
+  for (const record of previousRetired) {
+    if (!record || !record.sourceId || !record.id) continue;
+    const firstSeen = validDateString(record.firstSeen) ? String(record.firstSeen).slice(0, 10) : '';
+    const retiredAt = validDateString(record.retiredAt) ? String(record.retiredAt).slice(0, 10) : '';
+    if (!firstSeen || !retiredAt) continue;
+    const cleanRecord = {
+      sourceId: String(record.sourceId),
+      id: String(record.id),
+      link: String(record.link || ''),
+      firstSeen,
+      retiredAt,
+      lastSeen: validDateString(record.lastSeen) ? String(record.lastSeen).slice(0, 10) : retiredAt,
+    };
+    retiredByKey.set(lifecycleKey(cleanRecord), cleanRecord);
+  }
+
+  let expiredNoClosing = 0;
+  const trackedJobs = [];
+  const seenKeys = new Set();
+  for (const job of jobs) {
+    const prev = prevById.get(String(job.id)) || prevByLink.get(String(job.link).toLowerCase());
+    const key = lifecycleKey(job);
+    const active = activeByKey.get(key);
+    const firstSeen = active?.firstSeen
+      || (prev?.firstSeen && validDateString(prev.firstSeen) ? String(prev.firstSeen).slice(0, 10) : today);
+    const tracked = { ...job, firstSeen, lastSeen: today };
+    seenKeys.add(key);
+
+    // Retired IDs remain tombstoned even if the source later republishes them.
+    const retired = retiredByKey.get(key);
+    if (retired) {
+      retired.lastSeen = today;
+      activeByKey.delete(key);
+      continue;
+    }
+
+    // A closing date supplied before retirement ends no-closing-date tracking.
+    if (tracked.closing) {
+      activeByKey.delete(key);
+      trackedJobs.push(tracked);
+      continue;
+    }
+
+    const ageDays = Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(firstSeen + 'T00:00:00Z')) / 86400000);
+    if (ageDays >= 30) {
+      expiredNoClosing += 1;
+      retiredByKey.set(key, {
+        sourceId: String(job.sourceId || ''),
+        id: String(job.id || ''),
+        link: String(job.link || ''),
+        firstSeen,
+        retiredAt: today,
+        lastSeen: today,
+      });
+      activeByKey.delete(key);
+      continue;
+    }
+    activeByKey.set(key, {
+      sourceId: String(job.sourceId || ''),
+      id: String(job.id || ''),
+      link: String(job.link || ''),
+      firstSeen,
+      lastSeen: today,
+    });
+    trackedJobs.push(tracked);
+  }
+
+  // Age persisted listings even if they disappeared temporarily or their source failed.
+  // lastSeen remains the last actual source observation, not the date this check ran.
+  for (const [key, record] of activeByKey) {
+    if (seenKeys.has(key)) continue;
+    const ageDays = Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(record.firstSeen + 'T00:00:00Z')) / 86400000);
+    if (ageDays >= 30) {
+      expiredNoClosing += 1;
+      retiredByKey.set(key, { ...record, retiredAt: today });
+      activeByKey.delete(key);
+    }
+  }
+
+  return {
+    jobs: trackedJobs,
+    expiredNoClosing,
+    activeNoClosing: [...activeByKey.values()],
+    retiredNoClosing: [...retiredByKey.values()],
+  };
+}
+
 async function fetchKzn() {
   const portal = 'https://www.eservices.gov.za/eRecruitmentCitizenKZN/Vacancy/BrowseVacancy/1';
   // Strict fetch first. If the portal omits its intermediate certificate, complete and verify
@@ -361,74 +675,66 @@ async function fetchKzn() {
   if (!/eRecruitment|KZNPG\//i.test(html)) throw new Error('Unexpected portal response; vacancy page could not be verified');
   const rows = parseKznRows(html);
   const seen = new Set();
-  const jobs = [];
+  const eligibleRows = [];
   for (const r of rows) {
     if (!r.title || !r.ref || seen.has(r.ref)) continue;
     seen.add(r.ref);
     const id = r.id || r.ref.split('/').pop();
-    if (!/^\d+$/.test(String(id || ''))) continue;
-    const area = [clean(r.centre), 'KwaZulu-Natal'].filter(Boolean).join(', ');
-    jobs.push({
+    const hasSpecificAdvert = /^\d+$/.test(String(id || ''));
+    eligibleRows.push({ row: r, id: hasSpecificAdvert ? String(id) : `ref-${r.ref.replace(/[^A-Za-z0-9-]/g, '-')}`, hasSpecificAdvert });
+  }
+  const jobs = await mapLimit(eligibleRows, 4, async ({ row: r, id, hasSpecificAdvert }) => {
+    const advertUrl = hasSpecificAdvert
+      ? httpsUrl(`https://www.eservices.gov.za/eRecruitmentCitizenKZN/Vacancy/DownloadVacancyAd/${id}`, ['eservices.gov.za'])
+      : '';
+    let advert = {};
+    if (advertUrl) {
+      try {
+        // One request and one pdftotext pass per listing during this refresh.
+        const pdf = await fetchKznPdf(advertUrl);
+        advert = parseKznAdvertText(await extractPdfText(pdf));
+      } catch (err) {
+        console.warn(`[warn] KZN advert ${id}: ${err.message}; retaining the official vacancy-list fields`);
+      }
+    }
+    const centre = clean(advert.centre) || clean(r.centre);
+    const salary = clean(advert.salary) || clean(r.pay);
+    const listClosing = kznDate(r.closing);
+    const closing = advert.closing || listClosing;
+    const link = advertUrl || httpsUrl(portal, ['eservices.gov.za']);
+    return {
       id: `kzn-${id}`,
       title: clean(r.title),
       ref: r.ref,
       employer: titleCaseDept(r.department),
       type: clean(r.type) || 'Government vacancy',
-      area,
+      area: [centre, 'KwaZulu-Natal'].filter(Boolean).join(', '),
+      centre,
       province: 'KwaZulu-Natal',
-      description: '',
-      requirements: '',
-      pay: clean(r.pay),
+      description: truncate(advert.duties || '', 5000),
+      duties: advert.duties || '',
+      qualifications: advert.qualifications || '',
+      howToApply: advert.howToApply || '',
+      requirements: advert.qualifications || '',
+      salary,
+      pay: salary,
       payPeriod: '',
-      closing: kznDate(r.closing),
-      link: httpsUrl(portal, ['eservices.gov.za']),
-      apply: portal,
+      closing,
+      closingDate: closing,
+      closingDateSource: advert.closing ? 'Official advert PDF' : (listClosing ? 'Official vacancy list' : ''),
+      link,
+      apply: link,
       published: kznDate(r.posted),
       estimated: false,
       sourceId: 'kzn',
       source: 'KZN Government e-Recruitment',
-      sourceLabel: 'Official provincial vacancy list',
-      category: categorise(r.title),
+      sourceLabel: advertUrl ? 'Official provincial advert PDF' : 'Official provincial vacancy list',
+      category: categorise(r.title, advert.duties || ''),
       remote: false,
-    });
-  }
+    };
+  });
   const verifiedJobs = jobs.filter((job) => job.link);
   return { jobs: verifiedJobs, note: `${verifiedJobs.length} live provincial vacancies` };
-}
-
-/* ------------------------------------------------------------------ */
-/* 3. Remotive public API (roles with South Africa/Africa/worldwide eligibility) */
-/* ------------------------------------------------------------------ */
-async function fetchRemotive() {
-  const data = await fetchJson('https://remotive.com/api/remote-jobs?limit=100', 35000);
-  const all = Array.isArray(data?.jobs) ? data.jobs : [];
-  const eligibleForSouthAfrica = all.filter((j) => {
-    const loc = String(j.candidate_required_location || '').toLowerCase();
-    return /worldwide|anywhere|global|africa|south africa/.test(loc);
-  });
-  const jobs = eligibleForSouthAfrica.slice(0, 12).map((j) => ({
-    id: `remotive-${j.id}`,
-    title: clean(j.title),
-    employer: clean(j.company_name),
-    type: clean(j.job_type) || 'Remote',
-    area: `Remote — ${clean(j.candidate_required_location) || 'location not specified by source'}`,
-    province: 'Remote',
-    description: truncate(j.description || '', 220),
-    requirements: '',
-    pay: clean(j.salary || ''),
-    payPeriod: '',
-    closing: '',
-    link: httpsUrl(j.url, ['remotive.com']),
-    apply: httpsUrl(j.url, ['remotive.com']),
-    published: j.publication_date ? String(j.publication_date).slice(0, 10) : '',
-    estimated: false,
-    sourceId: 'remotive',
-    source: 'Remotive',
-    sourceLabel: 'Remote job board (apply on Remotive)',
-    category: clean(j.category) || 'Remote',
-    remote: true,
-  })).filter((job) => job.title && job.employer && job.link);
-  return { jobs, note: `${jobs.length} remote roles with worldwide, Africa, or South Africa eligibility` };
 }
 
 /* ------------------------------------------------------------------ */
@@ -451,6 +757,64 @@ const TIPS = [
   { title: 'Ask a question at the end', body: '"What would a successful first three months look like in this role?" is a strong question that shows you are already thinking about the job.' },
 ];
 
+async function buildCalendar(previousCalendar = {}) {
+  const currentYear = Number(sastDateString().slice(0, 4));
+  const years = [currentYear, currentYear + 1];
+  const previousHolidays = Array.isArray(previousCalendar.holidays) ? previousCalendar.holidays : [];
+  const previousStatus = Object.fromEntries((Array.isArray(previousCalendar.yearStatus)
+    ? previousCalendar.yearStatus : []).map((item) => [item.year, item]));
+  // Fetch each year independently. A failure for next year must not discard this
+  // year's verified dates (or prevent the jobs feed from refreshing).
+  const results = await Promise.all(years.map(async (year) => {
+    try {
+      const data = await fetchJson(`https://date.nager.at/api/v3/PublicHolidays/${year}/ZA`, 20000);
+      if (!Array.isArray(data)) throw new Error(`Holiday API returned an invalid list for ${year}`);
+      const holidays = data.filter((holiday) => holiday?.countryCode === 'ZA'
+        && validDateString(holiday.date)
+        && String(holiday.date).slice(0, 4) === String(year)
+        && (holiday.name || holiday.localName))
+        .map((holiday) => ({
+          date: String(holiday.date).slice(0, 10),
+          name: clean(holiday.name || holiday.localName),
+          localName: clean(holiday.localName || holiday.name),
+        }));
+      if (!holidays.length) throw new Error(`Holiday API returned no South African holidays for ${year}`);
+      return {
+        year,
+        ok: true,
+        count: holidays.length,
+        lastVerifiedAt: new Date().toISOString(),
+        holidays,
+      };
+    } catch (err) {
+      console.warn(`[warn] South African public holidays ${year}: ${err.message} — using previous verified data if available`);
+      const preserved = previousHolidays.filter((holiday) => String(holiday.date || '').startsWith(`${year}-`));
+      return {
+        year,
+        ok: false,
+        count: preserved.length,
+        lastVerifiedAt: previousStatus[year]?.lastVerifiedAt || previousCalendar.generatedAt || null,
+        usedPrevious: preserved.length > 0,
+        error: clean(err.message).slice(0, 180),
+        holidays: preserved,
+      };
+    }
+  }));
+  const holidays = results.flatMap((result) => result.holidays)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+  const yearStatus = results.map(({ holidays: _holidays, ...status }) => status);
+  return {
+    countryCode: 'ZA',
+    country: 'South Africa',
+    years,
+    generatedAt: new Date().toISOString(),
+    source: 'Nager.Date public holidays API',
+    ok: yearStatus.every((status) => status.ok),
+    yearStatus,
+    holidays,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
@@ -458,6 +822,8 @@ async function main() {
   if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
 
   let previousDigest = {};
+  let previousCalendar = {};
+  let previousJobs = [];
 
   if (existsSync(DIGEST_FILE)) {
     try {
@@ -466,12 +832,26 @@ async function main() {
       console.warn('Could not read previous digest.json:', err.message);
     }
   }
+  if (existsSync(JOBS_FILE)) {
+    try {
+      const parsedJobs = JSON.parse(readFileSync(JOBS_FILE, 'utf8'));
+      if (Array.isArray(parsedJobs)) previousJobs = parsedJobs;
+    } catch (err) {
+      console.warn('Could not read previous jobs.json:', err.message);
+    }
+  }
+  if (existsSync(CALENDAR_FILE)) {
+    try {
+      previousCalendar = JSON.parse(readFileSync(CALENDAR_FILE, 'utf8')) || {};
+    } catch (err) {
+      console.warn('Could not read previous calendar.json:', err.message);
+    }
+  }
 
   const today = sastDateString();
   const sources = [
     { id: 'ethekwini', name: 'eThekwini Municipality', run: fetchEthekwini },
     { id: 'kzn', name: 'KZN Government e-Recruitment', run: fetchKzn },
-    { id: 'remotive', name: 'Remotive (remote)', run: fetchRemotive },
   ];
 
   const report = [];
@@ -512,7 +892,7 @@ async function main() {
 
   // Drop duplicates and expired listings.
   const seen = new Set();
-  const domains = { ethekwini: ['oraclecloud.com'], kzn: ['eservices.gov.za'], remotive: ['remotive.com'] };
+  const domains = { ethekwini: ['oraclecloud.com'], kzn: ['eservices.gov.za'] };
   const jobs = collected.filter((j) => {
     if (!j || !j.title || !j.employer || !j.link) return false;
     const verifiedLink = httpsUrl(j.link, domains[j.sourceId] || []);
@@ -531,6 +911,18 @@ async function main() {
     return true;
   });
 
+  // Preserve first-seen dates for displayed listings and retirement tombstones for
+  // no-closing-date listings that age out, so a still-listed record cannot reset to new.
+  const lifecycle = trackJobLifecycle(
+    jobs,
+    previousJobs,
+    Array.isArray(previousDigest.activeNoClosing) ? previousDigest.activeNoClosing : [],
+    Array.isArray(previousDigest.retiredNoClosing) ? previousDigest.retiredNoClosing : [],
+    today,
+  );
+  const expiredNoClosing = lifecycle.expiredNoClosing;
+  jobs.length = 0;
+  jobs.push(...lifecycle.jobs);
   // Newest first; listings with a closing date first inside the same date.
   jobs.sort((a, b) => {
     const pd = String(b.published || '').localeCompare(String(a.published || ''));
@@ -544,12 +936,19 @@ async function main() {
     total: jobs.length,
     newToday: jobs.filter((j) => j.published && String(j.published).slice(0, 10) === today).length,
     closingSoon: jobs.filter((j) => j.closing && j.closing <= addDays(today, 7)).length,
+    expiredNoClosing,
+    firstSeenTracking: true,
+    activeNoClosing: lifecycle.activeNoClosing,
+    retiredNoClosing: lifecycle.retiredNoClosing,
     sources: report,
     tip: TIPS[Math.abs(Math.floor(Date.parse(today + 'T00:00:00Z') / 86400000)) % TIPS.length],
   };
 
+  const calendar = await buildCalendar(previousCalendar);
+
   writeFileSync(JOBS_FILE, JSON.stringify(jobs, null, 2) + '\n');
   writeFileSync(DIGEST_FILE, JSON.stringify(digest, null, 2) + '\n');
+  writeFileSync(CALENDAR_FILE, JSON.stringify(calendar, null, 2) + '\n');
 
   console.log(`Saved ${jobs.length} jobs and digest for ${today} at ${digest.generatedAt}`);
   for (const s of report) console.log(`  - ${s.name}: ${s.ok ? 'ok' : 'FAILED'} (${s.count}) ${s.note}`);
