@@ -1,0 +1,40 @@
+{
+  "date": "2027-01-02",
+  "generatedAt": "2027-01-01T23:01:54.397Z",
+  "total": 38,
+  "newToday": 0,
+  "closingSoon": 3,
+  "sources": [
+    {
+      "id": "ethekwini",
+      "name": "eThekwini Municipality",
+      "ok": true,
+      "secureTransport": true,
+      "count": 30,
+      "lastVerifiedAt": "2027-01-01T23:01:50.359Z",
+      "note": "30 employment vacancies; student funding and relief opportunities excluded"
+    },
+    {
+      "id": "kzn",
+      "name": "KZN Government e-Recruitment",
+      "ok": true,
+      "secureTransport": true,
+      "count": 3,
+      "lastVerifiedAt": "2027-01-01T23:01:54.313Z",
+      "note": "3 live provincial vacancies"
+    },
+    {
+      "id": "remotive",
+      "name": "Remotive (remote)",
+      "ok": true,
+      "secureTransport": true,
+      "count": 5,
+      "lastVerifiedAt": "2027-01-01T23:01:54.375Z",
+      "note": "5 remote roles with worldwide, Africa, or South Africa eligibility"
+    }
+  ],
+  "tip": {
+    "title": "Never pay for a job",
+    "body": "A real employer never asks you to pay for a job, a background check, training or a uniform before you start. If money is requested, walk away and report it."
+  }
+}

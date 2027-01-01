@@ -1,230 +1,449 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Briefcase, MapPin, Clock, ExternalLink, Search } from 'lucide-react';
+import {
+  Search, MapPin, Clock, ExternalLink, Bookmark, BookmarkCheck, CheckCircle2, Share2,
+  SlidersHorizontal, X, Briefcase, Wifi, ChevronDown, Building2, Send, Flame,
+} from 'lucide-react';
+import { useQuest, toggleSave, logApplication } from '../lib/quest';
+import { applyHref, sourceHref, sourceShort, timeAgo, formatDay, EMPLOYER_FORM_URL } from '../lib/jobs';
 
-// Public feed of approved jobs only (MotherBox's separate public sheet; no employer contact details).
-// Leave empty to fall back to the static data/jobs.json file bundled with the site.
-const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/1ziAQ_18Suqk3EcTqWY3mU-ZNxovJB4yf74YCKemtQI4/gviz/tq?tqx=out:csv&sheet=Approved%20to%20publish';
-const LOCAL_JOBS_URL = 'data/jobs.json';
+const PAGE_SIZE = 8;
 
-const EMPLOYER_FORM_URL =
-  'https://docs.google.com/forms/d/e/1FAIpQLScT2odS-XLZtMrwLgdyAdQTJTYvXIGx9730uYq9i0ylgBH4xg/viewform';
+const chip = (active) =>
+  `shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold border transition-all ${
+    active
+      ? 'bg-[#0F3D2E] text-white border-[#0F3D2E] shadow-md shadow-[#0F3D2E]/20'
+      : 'bg-white text-[#0F3D2E] border-[#0F3D2E]/15 hover:border-[#FFB81C] hover:bg-[#FFF8E7]'
+  }`;
 
-function parseCSV(text) {
-  const rows = [];
-  let row = [];
-  let cell = '';
-  let inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (text[i + 1] === '"') { cell += '"'; i++; } else { inQuotes = false; }
-      } else cell += ch;
-    } else if (ch === '"') inQuotes = true;
-    else if (ch === ',') { row.push(cell); cell = ''; }
-    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
-    else if (ch !== '\r') cell += ch;
-  }
-  if (cell.length || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter(r => r.some(c => c.trim() !== ''));
-}
-
-function rowsToJobs(rows) {
-  if (!rows.length) return [];
-  const headers = rows[0].map(h => h.trim().toLowerCase());
-  const idx = (names) => headers.findIndex(h => names.some(n => h === n || h.includes(n)));
-  const map = {
-    title: idx(['job title', 'title', 'position']),
-    employer: idx(['employer', 'company', 'business']),
-    type: idx(['job type', 'type']),
-    area: idx(['area', 'location']),
-    description: idx(['description']),
-    requirements: idx(['requirements']),
-    pay: idx(['salary', 'pay']),
-    payPeriod: idx(['pay period', 'period']),
-    closing: idx(['closing date', 'closing']),
-    link: idx(['source link', 'source', 'link']),
-    apply: idx(['apply via', 'apply', 'where to apply']),
-    published: idx(['published date', 'published']),
-    estimated: idx(['salary-estimated', 'estimated']),
+function Badge({ children, tone = 'green' }) {
+  const tones = {
+    green: 'bg-[#E7F3EC] text-[#0F3D2E]',
+    gold: 'bg-[#FFB81C] text-[#1a1a1a]',
+    red: 'bg-[#FFE9E3] text-[#B42318]',
+    blue: 'bg-[#E8F0FE] text-[#1D4ED8]',
+    gray: 'bg-gray-100 text-gray-700',
   };
-  const get = (r, k) => (map[k] >= 0 && r[map[k]] != null ? String(r[map[k]]).trim() : '');
-  return rows.slice(1).map(r => ({
-    title: get(r, 'title'),
-    employer: get(r, 'employer'),
-    type: get(r, 'type'),
-    area: get(r, 'area'),
-    description: get(r, 'description'),
-    requirements: get(r, 'requirements'),
-    pay: get(r, 'pay'),
-    payPeriod: get(r, 'payPeriod'),
-    closing: get(r, 'closing'),
-    link: get(r, 'link'),
-    apply: get(r, 'apply'),
-    published: get(r, 'published'),
-    estimated: ['yes', 'true', '1', 'y'].includes(get(r, 'estimated').toLowerCase()),
-  })).filter(j => j.title && j.employer);
+  return <span className={`inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide px-2 py-1 rounded-md ${tones[tone]}`}>{children}</span>;
 }
 
-function parseDate(value) {
-  if (!value) return null;
-  const d = new Date(value);
-  return isNaN(d.getTime()) ? null : d;
-}
+const JobBoard = ({ jobs = [], state = 'ready', meta = null, onReload }) => {
+  const quest = useQuest();
+  const savedSet = useMemo(() => new Set(quest.saved || []), [quest.saved]);
 
-function isOpen(job, today) {
-  const closing = parseDate(job.closing);
-  if (!closing) return true; // no closing date given: keep, but show "Rolling"
-  closing.setHours(23, 59, 59, 999);
-  return closing >= today;
-}
-
-const JobBoard = () => {
-  const [jobs, setJobs] = useState([]);
-  const [state, setState] = useState('loading'); // loading | ready | error
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('All');
   const [area, setArea] = useState('All');
+  const [source, setSource] = useState('All');
+  const [closingSoon, setClosingSoon] = useState(false);
+  const [remoteOnly, setRemoteOnly] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [sort, setSort] = useState('newest');
+  const [showFilters, setShowFilters] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [justLogged, setJustLogged] = useState({});
 
+  // Hero "job match" chips send a search here.
   useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        let rows = null;
-        if (SHEET_CSV_URL) {
-          const res = await fetch(SHEET_CSV_URL, { cache: 'no-store' });
-          if (res.ok) rows = parseCSV(await res.text());
-        }
-        if (!rows) {
-          const res = await fetch(LOCAL_JOBS_URL, { cache: 'no-store' });
-          if (res.ok) {
-            const data = await res.json();
-            if (Array.isArray(data)) {
-              if (!cancelled) { setJobs(data); setState('ready'); }
-              return;
-            }
-            rows = data.rows || null;
-          }
-        }
-        if (!cancelled) { setJobs(rows ? rowsToJobs(rows) : []); setState('ready'); }
-      } catch (err) {
-        if (!cancelled) { setJobs([]); setState('error'); }
-      }
-    }
-    load();
-    return () => { cancelled = true; };
+    const handler = (e) => {
+      const q = e?.detail?.query || '';
+      setQuery(q);
+      setCategory('All');
+      setArea('All');
+      setSource('All');
+      setClosingSoon(false);
+      setRemoteOnly(false);
+      setSavedOnly(false);
+      setVisibleCount(PAGE_SIZE);
+    };
+    window.addEventListener('sya:jobsearch', handler);
+    return () => window.removeEventListener('sya:jobsearch', handler);
   }, []);
 
-  const today = useMemo(() => new Date(), []);
-  const openJobs = useMemo(() => jobs.filter(j => isOpen(j, today)), [jobs, today]);
-  const areas = useMemo(() => {
-    const set = new Set(openJobs.map(j => j.area).filter(Boolean));
-    return ['All', ...Array.from(set)];
-  }, [openJobs]);
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return openJobs.filter(j => {
-      const matchArea = area === 'All' || j.area === area;
-      const matchQ = !q || [j.title, j.employer, j.area, j.description].join(' ').toLowerCase().includes(q);
-      return matchArea && matchQ;
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [query, category, area, source, closingSoon, remoteOnly, savedOnly, sort]);
+
+  const categories = useMemo(() => {
+    const counts = {};
+    jobs.forEach((j) => {
+      const c = j.category || 'Other';
+      counts[c] = (counts[c] || 0) + 1;
     });
-  }, [openJobs, query, area]);
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  }, [jobs]);
+
+  const areas = useMemo(() => Array.from(new Set(jobs.map((j) => j.area).filter(Boolean))).sort(), [jobs]);
+  const sources = useMemo(() => Array.from(new Set(jobs.map((j) => j.source).filter(Boolean))).sort(), [jobs]);
+
+  const activeFilters = [category !== 'All', area !== 'All', source !== 'All', closingSoon, remoteOnly, savedOnly].filter(Boolean).length;
+
+  const clearFilters = () => {
+    setQuery('');
+    setCategory('All');
+    setArea('All');
+    setSource('All');
+    setClosingSoon(false);
+    setRemoteOnly(false);
+    setSavedOnly(false);
+  };
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = jobs.filter((j) => {
+      if (category !== 'All' && (j.category || 'Other') !== category) return false;
+      if (area !== 'All' && j.area !== area) return false;
+      if (source !== 'All' && j.source !== source) return false;
+      if (closingSoon && !(j.daysLeft !== null && j.daysLeft <= 7)) return false;
+      if (remoteOnly && !j.remote) return false;
+      if (savedOnly && !savedSet.has(j.key)) return false;
+      if (!q) return true;
+      const haystack = [j.title, j.employer, j.area, j.description, j.requirements, j.category, j.ref, j.source, j.type]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return q.split(/\s+/).every((word) => haystack.includes(word));
+    });
+
+    const sorted = [...list];
+    if (sort === 'closing') {
+      sorted.sort((a, b) => String(a.closing || '9999').localeCompare(String(b.closing || '9999')));
+    } else if (sort === 'az') {
+      sorted.sort((a, b) => String(a.title).localeCompare(String(b.title)));
+    } else if (sort === 'newest') {
+      sorted.sort((a, b) => {
+        const pd = String(b.published || '').localeCompare(String(a.published || ''));
+        if (pd !== 0) return pd;
+        return String(a.closing || '9999').localeCompare(String(b.closing || '9999'));
+      });
+    }
+    return sorted;
+  }, [jobs, query, category, area, source, closingSoon, remoteOnly, savedOnly, sort, savedSet]);
+
+  const visible = filtered.slice(0, visibleCount);
+  const searchTerms = encodeURIComponent(query.trim());
+
+  const handleSave = (job) => {
+    toggleSave(job);
+  };
+
+  const handleApplied = (job) => {
+    logApplication({ title: job.title, employer: job.employer, link: applyHref(job) });
+    setJustLogged((prev) => ({ ...prev, [job.key]: true }));
+  };
+
+  const handleShare = (job) => {
+    const url = applyHref(job);
+    const text = `${job.title} at ${job.employer}${job.area ? ' (' + job.area + ')' : ''}${url ? ' — apply here: ' + url : ''}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
 
   return (
     <div>
-      <div className="flex flex-col md:flex-row gap-3 mb-8">
+      {/* Search + filter toggle */}
+      <div className="flex flex-col sm:flex-row gap-2.5 mb-4">
         <div className="relative flex-1">
-          <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-5 h-5 text-[#0F3D2E]/50 absolute left-4 top-1/2 -translate-y-1/2" />
           <input
-            type="text"
+            type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search jobs, e.g. security, retail, admin..."
-            className="w-full pl-10 pr-4 py-3 rounded-lg border-2 border-gray-200 focus:border-[#2C5F2D] outline-none"
+            placeholder="Search jobs, e.g. meter reader, admin, Durban, government..."
+            aria-label="Search jobs"
+            className="w-full pl-11 pr-4 py-3.5 rounded-2xl border-2 border-[#0F3D2E]/15 bg-white focus:border-[#0F3D2E] outline-none text-[15px] shadow-sm"
           />
+          {query && (
+            <button onClick={() => setQuery('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full hover:bg-gray-100">
+              <X className="w-4 h-4 text-gray-500" />
+            </button>
+          )}
         </div>
-        <select
-          value={area}
-          onChange={(e) => setArea(e.target.value)}
-          className="px-4 py-3 rounded-lg border-2 border-gray-200 focus:border-[#2C5F2D] outline-none bg-white"
+        <button
+          onClick={() => setShowFilters((v) => !v)}
+          className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl border-2 border-[#0F3D2E]/15 bg-white font-bold text-[#0F3D2E] hover:border-[#FFB81C] transition-colors"
+          aria-expanded={showFilters}
         >
-          {areas.map(a => <option key={a} value={a}>{a === 'All' ? 'All areas' : a}</option>)}
-        </select>
+          <SlidersHorizontal className="w-4 h-4" />
+          Filters
+          {activeFilters > 0 && <span className="bg-[#FFB81C] text-[#1a1a1a] text-xs font-extrabold rounded-full w-5 h-5 inline-flex items-center justify-center">{activeFilters}</span>}
+          <ChevronDown className={`w-4 h-4 transition-transform ${showFilters ? 'rotate-180' : ''}`} />
+        </button>
       </div>
 
-      {state === 'loading' && (
-        <p className="text-center text-gray-500 py-10">Loading jobs...</p>
-      )}
+      <div className="flex flex-wrap items-center gap-2 mb-4 text-sm text-gray-600">
+        <span>Search more jobs on:</span>
+        <a href={`https://www.linkedin.com/jobs/search/?keywords=${searchTerms}&location=South%20Africa`} target="_blank" rel="noopener noreferrer" className="font-bold text-[#0F3D2E] underline underline-offset-2">LinkedIn ↗</a>
+        <a href={`https://za.indeed.com/jobs?q=${searchTerms}&l=South+Africa`} target="_blank" rel="noopener noreferrer" className="font-bold text-[#0F3D2E] underline underline-offset-2">Indeed ↗</a>
+        <span className="text-xs">These links search those sites; their listings are not included here.</span>
+      </div>
 
-      {state !== 'loading' && visible.length === 0 && (
-        <div className="text-center bg-white rounded-xl border border-gray-200 p-10">
-          <Briefcase className="w-12 h-12 text-[#2C5F2D] mx-auto mb-3" />
-          <h3 className="text-xl font-bold text-[#2C5F2D] mb-2">No open jobs listed right now</h3>
-          <p className="text-gray-600 max-w-xl mx-auto">
-            New jobs are added as they are checked and approved. Want us to alert you when something
-            matching your skills comes up? Message us on WhatsApp.
-          </p>
-          <a
-            href="https://wa.me/27653670112?text=Hi%20Siyasebenza%2C%20please%20alert%20me%20about%20jobs"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-block mt-5 bg-[#2C5F2D] hover:bg-[#234d24] text-white font-bold px-6 py-3 rounded-full"
-          >
-            Notify me on WhatsApp
-          </a>
+      {/* Category chips */}
+      <div className="flex gap-2 overflow-x-auto pb-2 mb-3 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <button className={chip(category === 'All')} onClick={() => setCategory('All')}>
+          All jobs <span className="opacity-70">{jobs.length}</span>
+        </button>
+        {categories.map(([c, n]) => (
+          <button key={c} className={chip(category === c)} onClick={() => setCategory(c)}>
+            {c} <span className="opacity-70">{n}</span>
+          </button>
+        ))}
+        <button className={chip(savedOnly)} onClick={() => setSavedOnly((v) => !v)}>
+          <Bookmark className="w-3.5 h-3.5" /> Saved {savedSet.size > 0 ? savedSet.size : ''}
+        </button>
+      </div>
+
+      {/* Filters panel */}
+      {showFilters && (
+        <div className="bg-[#FFF8E7] border border-[#FFB81C]/40 rounded-2xl p-4 mb-4 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+          <label className="flex flex-col gap-1 col-span-2 sm:col-span-1">
+            <span className="font-semibold text-[#0F3D2E]">Area</span>
+            <select value={area} onChange={(e) => setArea(e.target.value)} className="rounded-lg border-2 border-[#0F3D2E]/10 px-3 py-2.5 bg-white outline-none focus:border-[#0F3D2E]">
+              <option value="All">All areas</option>
+              {areas.map((a) => (
+                <option key={a} value={a}>{a}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-[#0F3D2E]">Source</span>
+            <select value={source} onChange={(e) => setSource(e.target.value)} className="rounded-lg border-2 border-[#0F3D2E]/10 px-3 py-2.5 bg-white outline-none focus:border-[#0F3D2E]">
+              <option value="All">All sources</option>
+              {sources.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-[#0F3D2E]">Sort by</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-lg border-2 border-[#0F3D2E]/10 px-3 py-2.5 bg-white outline-none focus:border-[#0F3D2E]">
+              <option value="newest">Newest first</option>
+              <option value="closing">Closing soonest</option>
+              <option value="az">A – Z</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 pt-1 cursor-pointer">
+            <input type="checkbox" checked={closingSoon} onChange={(e) => setClosingSoon(e.target.checked)} className="w-5 h-5 accent-[#0F3D2E]" />
+            <span className="font-semibold text-[#0F3D2E]">Closing in 7 days</span>
+          </label>
+          <label className="flex items-center gap-2 pt-1 cursor-pointer">
+            <input type="checkbox" checked={remoteOnly} onChange={(e) => setRemoteOnly(e.target.checked)} className="w-5 h-5 accent-[#0F3D2E]" />
+            <span className="font-semibold text-[#0F3D2E]">Remote only</span>
+          </label>
+          <label className="flex items-center gap-2 pt-1 cursor-pointer">
+            <input type="checkbox" checked={savedOnly} onChange={(e) => setSavedOnly(e.target.checked)} className="w-5 h-5 accent-[#0F3D2E]" />
+            <span className="font-semibold text-[#0F3D2E]">Saved jobs only</span>
+          </label>
+          {activeFilters > 0 && (
+            <button onClick={clearFilters} className="col-span-2 sm:col-span-3 text-sm font-bold text-[#B42318] underline underline-offset-2 text-left">
+              Clear all filters
+            </button>
+          )}
         </div>
       )}
 
+      {/* Result count */}
+      {state !== 'loading' && (
+        <p className="text-sm text-gray-600 mb-4">
+          Showing <strong className="text-[#0F3D2E]">{visible.length}</strong> of <strong className="text-[#0F3D2E]">{filtered.length}</strong> open job{filtered.length === 1 ? '' : 's'}
+          {filtered.length !== jobs.length && <> (from {jobs.length} live)</>}
+          {meta?.feedOk && (
+            <span className="text-gray-500"> · includes listings from external sources</span>
+          )}
+        </p>
+      )}
+
+      {/* Loading skeletons */}
+      {state === 'loading' && (
+        <div className="grid md:grid-cols-2 gap-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="rounded-2xl border border-gray-200 p-5 animate-pulse">
+              <div className="h-4 bg-gray-200 rounded w-1/3 mb-3" />
+              <div className="h-6 bg-gray-200 rounded w-3/4 mb-3" />
+              <div className="h-4 bg-gray-100 rounded w-1/2 mb-2" />
+              <div className="h-4 bg-gray-100 rounded w-full mb-2" />
+              <div className="h-10 bg-gray-200 rounded-full w-32 mt-4" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Error */}
+      {state === 'error' && (
+        <div className="text-center bg-white rounded-2xl border border-gray-200 p-8">
+          <p className="text-gray-700 font-semibold mb-3">The jobs list did not load. Check your connection and try again.</p>
+          {onReload && (
+            <button onClick={onReload} className="bg-[#0F3D2E] text-white font-bold px-6 py-3 rounded-full">Try again</button>
+          )}
+        </div>
+      )}
+
+      {/* Empty: no jobs at all */}
+      {state === 'ready' && jobs.length === 0 && (
+        <div className="text-center bg-white rounded-2xl border border-dashed border-[#0F3D2E]/30 p-8">
+          <Briefcase className="w-12 h-12 text-[#0F3D2E] mx-auto mb-3" />
+          <h3 className="text-xl font-extrabold text-[#0F3D2E] mb-2">No open jobs listed right now</h3>
+          <p className="text-gray-600 max-w-xl mx-auto mb-5">
+            Approved jobs are added to the board, which is scheduled to refresh daily.
+            In the meantime, search the big boards directly:
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {[
+              ['LinkedIn', 'https://www.linkedin.com/jobs/search/?location=South%20Africa'],
+              ['Indeed', 'https://za.indeed.com/'],
+              ['PNet', 'https://www.pnet.co.za/'],
+              ['CareerJunction', 'https://www.careerjunction.co.za/'],
+              ['Careers24', 'https://www.careers24.com/'],
+            ].map(([name, href]) => (
+              <a key={name} href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full border-2 border-[#0F3D2E]/20 px-4 py-2 text-sm font-bold text-[#0F3D2E] hover:border-[#FFB81C]">
+                {name} <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Empty: filters hide everything */}
+      {state === 'ready' && jobs.length > 0 && filtered.length === 0 && (
+        <div className="text-center bg-white rounded-2xl border border-gray-200 p-8">
+          <p className="text-lg font-bold text-[#0F3D2E] mb-2">No jobs match those filters</p>
+          <p className="text-gray-600 mb-4">Try a different word or clear the filters to see all {jobs.length} live jobs.</p>
+          <button onClick={clearFilters} className="bg-[#0F3D2E] hover:bg-[#0A2E22] text-white font-bold px-6 py-3 rounded-full">Clear filters</button>
+        </div>
+      )}
+
+      {/* Job cards */}
       {visible.length > 0 && (
-        <div className="grid md:grid-cols-2 gap-6">
-          {visible.map((job, i) => {
-            const applyHref = job.apply && /^https?:\/\//i.test(job.apply) ? job.apply : (job.link || '');
+        <div className="grid md:grid-cols-2 gap-4">
+          {visible.map((job) => {
+            const href = applyHref(job);
+            const src = sourceHref(job);
+            const showSourceLink = src && src !== href;
+            const saved = savedSet.has(job.key);
+            const closingToday = job.daysLeft === 0;
+            const closingSoonBadge = job.daysLeft !== null && job.daysLeft <= 7;
+            const logged = justLogged[job.key] || (quest.applications || []).some((a) => a.link === href && href);
             return (
-              <div key={i} className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-lg transition-shadow flex flex-col">
-                <div className="flex items-start justify-between gap-3 mb-2">
-                  <h3 className="text-lg font-bold text-[#2C5F2D]">{job.title}</h3>
-                  {job.type && <span className="text-xs font-semibold bg-[#e8f5e9] text-[#2C5F2D] px-2 py-1 rounded whitespace-nowrap">{job.type}</span>}
+              <article
+                key={job.key}
+                className={`group relative bg-white rounded-2xl border p-5 flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#0F3D2E]/10 ${
+                  saved ? 'border-[#FFB81C] ring-2 ring-[#FFB81C]/30' : 'border-[#0F3D2E]/10'
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-1.5 mb-2 pr-10">
+                  {job.isNew && <Badge tone="gold"><Flame className="w-3 h-3" /> New</Badge>}
+                  {closingSoonBadge && (
+                    <Badge tone="red"><Clock className="w-3 h-3" /> {closingToday ? 'Closes today' : `Closes in ${job.daysLeft} day${job.daysLeft === 1 ? '' : 's'}`}</Badge>
+                  )}
+                  {job.remote && <Badge tone="blue"><Wifi className="w-3 h-3" /> Remote</Badge>}
+                  {job.type && <Badge tone="gray">{job.type}</Badge>}
                 </div>
-                <p className="text-gray-800 font-semibold">{job.employer}</p>
-                <div className="flex flex-wrap gap-3 text-sm text-gray-500 mt-2 mb-3">
-                  {job.area && <span className="flex items-center gap-1"><MapPin className="w-4 h-4" />{job.area}</span>}
-                  {job.closing && <span className="flex items-center gap-1"><Clock className="w-4 h-4" />Closes {job.closing}</span>}
+
+                <button
+                  onClick={() => handleSave(job)}
+                  aria-label={saved ? 'Remove from saved jobs' : 'Save this job'}
+                  aria-pressed={saved}
+                  className={`absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
+                    saved ? 'bg-[#FFB81C] text-[#1a1a1a]' : 'bg-gray-50 text-gray-500 hover:bg-[#FFF8E7] hover:text-[#0F3D2E]'
+                  }`}
+                >
+                  {saved ? <BookmarkCheck className="w-5 h-5" /> : <Bookmark className="w-5 h-5" />}
+                </button>
+
+                <h3 className="text-lg font-extrabold leading-snug text-[#0F3D2E] mb-1">{job.title}</h3>
+                <p className="text-gray-800 font-semibold flex items-center gap-1.5">
+                  <Building2 className="w-4 h-4 text-[#0F3D2E]/60 shrink-0" /> {job.employer}
+                </p>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-gray-500 mt-1.5">
+                  {job.area && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{job.area}</span>}
+                  {job.published && <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{timeAgo(job.published)}</span>}
                 </div>
-                {job.description && <p className="text-gray-600 text-sm mb-3">{job.description}</p>}
-                {job.pay && (
-                  <p className="text-sm font-semibold text-gray-800 mb-3">
-                    {job.pay}{job.payPeriod ? ' ' + job.payPeriod : ''}
-                    {job.estimated && <span className="font-normal text-gray-500"> (estimated)</span>}
-                  </p>
-                )}
-                <div className="mt-auto flex flex-wrap gap-3 items-center">
-                  {applyHref && (
-                    <a href={applyHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 bg-[#FFB81C] hover:bg-[#e5a519] text-[#1a1a1a] font-bold px-4 py-2 rounded-lg text-sm">
-                      Apply <ExternalLink className="w-4 h-4" />
+
+                {job.description && <p className="text-gray-600 text-sm mt-2.5 leading-relaxed line-clamp-3">{job.description}</p>}
+
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  {job.pay && (
+                    <span className="font-bold text-[#0F3D2E]">
+                      {job.pay}{job.payPeriod ? ' ' + job.payPeriod : ''}
+                      {job.estimated && <span className="font-normal text-gray-500"> (estimated)</span>}
+                    </span>
+                  )}
+                  {job.closing && <span className="text-gray-600">Closes {formatDay(job.closing)}</span>}
+                  {job.ref && <span className="text-gray-500">Ref {job.ref}</span>}
+                </div>
+
+                <div className="mt-3 pt-3 border-t border-dashed border-gray-200 flex items-center gap-2 text-xs text-gray-500">
+                  <span className="inline-block w-2 h-2 rounded-full bg-[#2E9E5B]" />
+                  <span>Source: <strong className="text-gray-700">{job.source}</strong>{job.sourceLabel ? ` · ${job.sourceLabel}` : ''}</span>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  {href && (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 bg-[#FFB81C] hover:bg-[#f0a900] text-[#1a1a1a] font-extrabold px-4 py-2.5 rounded-xl text-sm shadow-sm transition-colors"
+                    >
+                      Apply on {sourceShort(job.source)} <ExternalLink className="w-4 h-4" />
                     </a>
                   )}
-                  <a
-                    href={`https://wa.me/27653670112?text=${encodeURIComponent('Hi Siyasebenza, I saw the ' + job.title + ' job at ' + job.employer + ' on your site and I need help applying.')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sm font-semibold text-[#2C5F2D] hover:underline"
+                  {showSourceLink && (
+                    <a
+                      href={src}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 border-2 border-[#0F3D2E]/15 hover:border-[#0F3D2E] text-[#0F3D2E] font-bold px-3.5 py-2 rounded-xl text-sm"
+                    >
+                      View advert <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                  <button
+                    onClick={() => handleApplied(job)}
+                    disabled={logged}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-bold border-2 transition-colors ${
+                      logged
+                        ? 'bg-[#E7F3EC] border-[#2E9E5B] text-[#0F3D2E] cursor-default'
+                        : 'border-[#0F3D2E]/15 text-[#0F3D2E] hover:border-[#2E9E5B] hover:bg-[#E7F3EC]'
+                    }`}
                   >
-                    Need help applying? WhatsApp us
-                  </a>
+                    {logged ? <CheckCircle2 className="w-4 h-4 text-[#2E9E5B]" /> : <Send className="w-4 h-4" />}
+                    {logged ? 'Logged' : 'I applied'}
+                  </button>
+                  <button
+                    onClick={() => handleShare(job)}
+                    aria-label={`Share ${job.title} on WhatsApp`}
+                    className="ml-auto w-9 h-9 rounded-full flex items-center justify-center text-[#0F3D2E] hover:bg-[#E7F3EC]"
+                  >
+                    <Share2 className="w-4 h-4" />
+                  </button>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
       )}
 
-      <div className="mt-10 text-center bg-white rounded-xl border border-dashed border-[#2C5F2D]/40 p-6">
-        <p className="text-gray-700 font-semibold mb-1">Are you hiring?</p>
-        <p className="text-gray-600 text-sm mb-4">Post your vacancy free. Every post is checked before it goes live.</p>
+      {/* Load more */}
+      {visibleCount < filtered.length && (
+        <div className="text-center mt-6">
+          <button
+            onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+            className="inline-flex items-center gap-2 bg-white border-2 border-[#0F3D2E] text-[#0F3D2E] hover:bg-[#0F3D2E] hover:text-white font-extrabold px-7 py-3 rounded-full transition-colors"
+          >
+            Show more jobs <span className="opacity-70">({filtered.length - visibleCount} left)</span>
+          </button>
+        </div>
+      )}
+
+      {/* Hiring? */}
+      <div className="mt-8 text-center bg-[#0F3D2E] text-white rounded-3xl p-6 relative overflow-hidden">
+        <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-[#FFB81C]/20 blur-2xl" />
+        <p className="text-lg font-extrabold mb-1 relative">Are you hiring?</p>
+        <p className="text-white/80 text-sm mb-4 relative">Post your vacancy free. Every post is checked by a person before it goes live.</p>
         <a
           href={EMPLOYER_FORM_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-block bg-[#2C5F2D] hover:bg-[#234d24] text-white font-bold px-6 py-3 rounded-full"
+          className="relative inline-block bg-[#FFB81C] hover:bg-[#f0a900] text-[#1a1a1a] font-extrabold px-6 py-3 rounded-full"
         >
           Post a job (free)
         </a>

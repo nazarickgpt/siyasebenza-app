@@ -41,13 +41,26 @@ Then push the contents of `frontend/build/` to the `gh-pages` branch (GitHub Pag
 - WhatsApp / phone: +27 65 367 0112
 - Email: Siyasebenza.careers@gmail.com
 
-## Jobs board and free templates (added Dec 2026)
+## Job board, daily digest, career quest and toolkit (Jan 2027)
 
-- **Free templates** — `frontend/public/templates/` holds the Professional, Graduate and Trades CV templates as `.docx` and `.pdf`. The template cards on the page link to them.
-- **Jobs board** — `frontend/src/components/JobBoard.jsx` reads approved vacancies and hides any whose closing date has passed. It reads, in order: the `SHEET_CSV_URL` constant (the "Approved to publish" tab published to web as CSV) or the bundled `frontend/public/data/jobs.json` (array of job objects).
-- **Employer form** — the "Post a job (free)" button opens the Google Form owned by Siyasebenza.careers@gmail.com; MotherBox reviews submissions and copies approved rows into the "Approved to publish" tab. Nothing publishes automatically.
-- **Job object fields** — title, employer, type, area, description, requirements, pay, payPeriod, closing (YYYY-MM-DD), link, apply, published, estimated (true/false).
+The single-page site (`frontend/src/pages/Home.jsx`) now has five parts:
 
-### To connect the live Sheet
+- **Jobs board** (`components/JobBoard.jsx`) — search, category chips, area/source/sort filters, save (localStorage), "I applied" logging, WhatsApp share, and an **Apply on {source}** button that opens the original employer or portal page. It also links out to LinkedIn and Indeed searches; their listings are never copied into our data. Data comes from `lib/jobs.js`: the approved Google Sheet CSV (`SHEET_CSV_URL`, tab "Approved to publish") merged with the daily-refreshed feed in `frontend/public/data/jobs.json`. Closed listings are hidden. Only fresh snapshots (generated in the last 36 hours, per `data/digest.json`) are trusted.
+- **Daily digest** (`components/Digest.jsx`) — new today, closing within 7 days, remote roles and a tip of the day, with viewer toggles stored on the device. "Get it on WhatsApp" opens a ready-made message to +27 65 367 0112 for manual list management; there is no automated email/WhatsApp delivery yet.
+- **Career quest** (`components/Quest.jsx`, `lib/quest.js`) — XP, levels, badges and a daily streak awarded for real steps: saving jobs, logging applications, CV checklist items, interview practice, scam-spotting answers and reading toolkit cards. Everything is stored in the visitor's browser only.
+- **SA job-seeker toolkit** (`components/Toolkit.jsx`) — documents, Z83, eThekwini/KZN portals, national minimum wage, UIF, SA Youth, YES, scam warnings, big job boards, CV rules, with links to official sources.
+- **Free templates** — `frontend/public/templates/` holds the Professional, Graduate and Trades CV templates as `.docx` and `.pdf`.
 
-Publish only the "Approved to publish" tab to the web as CSV (Sheet → File → Share → Publish to web), then paste the link into `SHEET_CSV_URL` in `JobBoard.jsx` and redeploy. Until then the board shows the bundled `jobs.json`.
+### Daily refresh
+
+- `scripts/refresh-jobs.mjs` pulls live vacancies from openly published feeds: eThekwini Municipality's careers API, the KZN Government e-Recruitment portal and Remotive (remote roles open to South Africa). It writes `frontend/public/data/jobs.json` and `frontend/public/data/digest.json`. If a source fails, that source's cached listings are withheld and the digest records the source as unavailable. Listings without a verified source link are dropped. The KZN portal omits its intermediate TLS certificate, so the script completes and cryptographically verifies the chain (leaf to issuer to a trusted root) before requesting the page; any verification failure leaves the source off.
+- The GitHub Actions workflow (`.github/workflows/daily-refresh.yml`, kept in the deploy handoff because the connected GitHub app cannot push workflow files) runs at 03:00 UTC (05:00 SAST) daily, on manual dispatch, and on pushes to `main`: restores the last published data, runs the refresh, builds the frontend and pushes `frontend/build` to `gh-pages` (with `.nojekyll`). Only `contents: write` is granted; pushes are non-force so a concurrent `gh-pages` change is not overwritten. Until the file is added to the repository on GitHub, site data refreshes only when someone runs the script and redeploys.
+- Indeed, PNet, CareerJunction, Careers24 and LinkedIn do not offer free public feeds and forbid scraping, so they appear only as outbound search links.
+
+### Employer form
+
+The "Post a job (free)" button opens the Siyasebenza employer form (Google Form `1pHqZLpLW0XAyz74gI2ewlSMiohcfXWB9Ig9WT-0TfEg`, public link in `EMPLOYER_FORM_URL` in `lib/jobs.js`). That form is the one connected to the responses Sheet that the MotherBox watcher reads; approved rows are copied into "Approved to publish". Nothing publishes automatically.
+
+### Job object fields
+
+title, employer, type, area, description, requirements, pay, payPeriod, closing (YYYY-MM-DD), link, apply, published, estimated (true/false), plus `sourceId`, `source`, `sourceLabel`, `category`, `remote` added by the refresh script.
