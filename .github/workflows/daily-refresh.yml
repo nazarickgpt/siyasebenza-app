@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p frontend/public/data
-          for file in jobs.json digest.json; do
+          for file in jobs.json digest.json calendar.json; do
             if git cat-file -e "refs/remotes/origin/gh-pages:data/$file" 2>/dev/null; then
               git show "refs/remotes/origin/gh-pages:data/$file" > "$RUNNER_TEMP/$file"
               cp "$RUNNER_TEMP/$file" "frontend/public/data/$file"
@@ -51,6 +51,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci --legacy-peer-deps
         working-directory: frontend
+
+      - name: Install PDF text extractor
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
 
       - name: Refresh published job data
         run: node scripts/refresh-jobs.mjs
