@@ -41,6 +41,18 @@ function sastDateString(date = new Date()) {
   return new Date(date.getTime() + SAST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** Closing dates on eThekwini vacancy pages are shown in South African time. */
+function sastDateFromTimestamp(value) {
+  if (!value) return '';
+  const parsed = new Date(value);
+  if (!Number.isNaN(parsed.getTime())) {
+    const date = sastDateString(parsed);
+    return validDateString(date) ? date : '';
+  }
+  const sliced = String(value).slice(0, 10);
+  return validDateString(sliced) ? sliced : '';
+}
+
 function addDays(dateString, days) {
   const d = new Date(dateString + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + days);
@@ -386,7 +398,7 @@ async function fetchEthekwini() {
   const item = data?.items?.[0] || {};
   const list = Array.isArray(item.requisitionList) ? item.requisitionList : [];
 
-  const jobs = list.map((r) => {
+  const mapped = list.map((r) => {
     if (!/^\d+$/.test(String(r.Id || ''))) return null;
     const rawTitle = clean(r.Title);
     const refMatch = rawTitle.match(/^(\d{6,})\s*-\s*(.+)$/);
@@ -398,6 +410,7 @@ async function fetchEthekwini() {
     const description = truncate(r.ShortDescriptionStr || '', 240);
     return {
       id: `ethekwini-${r.Id}`,
+      oracleId: String(r.Id),
       title,
       ref,
       employer: 'eThekwini Municipality',
@@ -408,7 +421,7 @@ async function fetchEthekwini() {
       requirements: '',
       pay: '',
       payPeriod: '',
-      closing: r.PostingEndDate ? String(r.PostingEndDate).slice(0, 10) : '',
+      closing: sastDateFromTimestamp(r.PostingEndDate),
       link: url,
       apply: url,
       published: r.PostedDate ? String(r.PostedDate).slice(0, 10) : '',
@@ -420,6 +433,24 @@ async function fetchEthekwini() {
       remote: false,
     };
   }).filter((job) => job && job.title && job.employer && httpsUrl(job.link, ['oraclecloud.com']));
+
+  // The public list leaves PostingEndDate empty. Each vacancy's detail record carries
+  // ExternalPostedEndDate, which the official job page shows as "Apply Before".
+  const jobs = await mapLimit(mapped, 4, async (job) => {
+    let closing = job.closing;
+    try {
+      const detailUrl =
+        `${base}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails` +
+        `?onlyData=true&finder=ById;Id=%22${encodeURIComponent(job.oracleId)}%22,siteNumber=CX_1`;
+      const detail = await fetchJson(detailUrl, 25000);
+      const item = detail?.items?.[0] || {};
+      closing = sastDateFromTimestamp(item.ExternalPostedEndDate || item.PostingEndDate) || closing;
+    } catch (err) {
+      console.warn(`[warn] eThekwini vacancy ${job.oracleId}: ${err.message}; listing kept without a detail closing date`);
+    }
+    const { oracleId, ...rest } = job;
+    return { ...rest, closing };
+  });
 
   return { jobs, note: `${jobs.length} employment vacancies; student funding and relief opportunities excluded` };
 }

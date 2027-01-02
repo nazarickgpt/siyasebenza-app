@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight, BookOpen, BriefcaseBusiness, Building2, CalendarDays, Check, ChevronDown, CloudSun,
   FileText, Gamepad2, Home as HomeIcon, MapPin, Search, ShieldCheck, Smartphone,
@@ -16,6 +16,8 @@ import { useJobs, useDigest } from '../lib/jobs';
 import { useWeather } from '../lib/weather';
 import { useHolidayCalendar } from '../lib/calendar';
 import { CV_ORDER_FORM_URL } from '../lib/cvOrder';
+import { fetchApprovedGigs } from '../components/LocalGigs';
+import { WHATSAPP_CV_ORDER, WHATSAPP_QUESTION, whatsappUrl } from '../lib/whatsapp';
 
 const GREEN = '#0F3D2E';
 const GOLD = '#FFB81C';
@@ -249,14 +251,31 @@ function HomeScreen({ jobs, digest, onNavigate, onSearch, onJobAction, weatherAp
 }
 
 function JobsScreen({ jobs, state, meta, reload, onNavigate, onOpenBrowse, jobAction, onActionConsumed }) {
-  const [jobsView, setJobsView] = useState(jobAction ? 'company' : 'local');
+  const [jobsView, setJobsView] = useState(jobAction ? 'company' : null);
   const [companyMode, setCompanyMode] = useState('browse');
+  const viewChosenRef = useRef(Boolean(jobAction));
 
   useEffect(() => {
     if (jobAction) {
+      viewChosenRef.current = true;
       setJobsView('company');
       setCompanyMode('browse');
     }
+  }, [jobAction]);
+
+  useEffect(() => {
+    if (jobAction || viewChosenRef.current) return undefined;
+    const controller = new AbortController();
+    fetchApprovedGigs(controller.signal)
+      .then((gigs) => {
+        if (viewChosenRef.current) return;
+        setJobsView(gigs.length > 0 ? 'local' : 'company');
+      })
+      .catch((error) => {
+        if (error.name === 'AbortError' || viewChosenRef.current) return;
+        setJobsView('company');
+      });
+    return () => controller.abort();
   }, [jobAction]);
 
   useEffect(() => {
@@ -266,6 +285,7 @@ function JobsScreen({ jobs, state, meta, reload, onNavigate, onOpenBrowse, jobAc
   }, [jobAction, jobsView, companyMode, onActionConsumed]);
 
   const chooseBrowse = (filter = null) => {
+    viewChosenRef.current = true;
     setJobsView('company');
     setCompanyMode('browse');
     onOpenBrowse(filter);
@@ -275,11 +295,13 @@ function JobsScreen({ jobs, state, meta, reload, onNavigate, onOpenBrowse, jobAc
     <div>
       <SmallHeading eyebrow="Jobs and work" title="Find your next opportunity" detail="Local gigs and a company-job board, with links to the original listing where available." />
       <div role="tablist" aria-label="Choose job source" className="grid grid-cols-2 gap-1 rounded-2xl bg-[#E7F3EC] p-1 mb-4">
-        <button role="tab" aria-selected={jobsView === 'local'} onClick={() => setJobsView('local')} className={`rounded-xl px-3 py-2.5 text-sm font-extrabold ${jobsView === 'local' ? 'bg-[#0F3D2E] text-white shadow-sm' : 'text-[#0F3D2E]/65'}`}>Local gigs</button>
-        <button role="tab" aria-selected={jobsView === 'company'} onClick={() => setJobsView('company')} className={`rounded-xl px-3 py-2.5 text-sm font-extrabold ${jobsView === 'company' ? 'bg-[#0F3D2E] text-white shadow-sm' : 'text-[#0F3D2E]/65'}`}>Company jobs</button>
+        <button role="tab" aria-selected={jobsView === 'local'} onClick={() => { viewChosenRef.current = true; setJobsView('local'); }} className={`rounded-xl px-3 py-2.5 text-sm font-extrabold ${jobsView === 'local' ? 'bg-[#0F3D2E] text-white shadow-sm' : 'text-[#0F3D2E]/65'}`}>Local gigs</button>
+        <button role="tab" aria-selected={jobsView === 'company'} onClick={() => { viewChosenRef.current = true; setJobsView('company'); }} className={`rounded-xl px-3 py-2.5 text-sm font-extrabold ${jobsView === 'company' ? 'bg-[#0F3D2E] text-white shadow-sm' : 'text-[#0F3D2E]/65'}`}>Company jobs</button>
       </div>
 
-      {jobsView === 'local' ? (
+      {jobsView == null ? (
+        <div className="rounded-2xl border border-[#0F3D2E]/10 bg-white p-6 text-sm text-gray-600" role="status">Loading jobs…</div>
+      ) : jobsView === 'local' ? (
         <LocalGigs />
       ) : (
         <div>
@@ -375,11 +397,15 @@ function CvHelpScreen({ onNavigate, onCvCheck }) {
         </div>
         <p className="mt-4 rounded-xl bg-white/70 p-3 text-xs leading-relaxed text-[#3B4A44]"><strong className="text-[#0F3D2E]">Turnaround:</strong> 2–3 hour target, same day where possible. Timing is not guaranteed and may vary.</p>
         <p className="mt-2 text-xs leading-relaxed text-[#3B4A44]">Orders and payment arrangements are handled manually with you. This site does not take automated payment.</p>
-        {CV_ORDER_FORM_URL ? (
-          <a href={CV_ORDER_FORM_URL} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex rounded-full bg-[#0F3D2E] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[#174f3d]">Request a paid CV service</a>
-        ) : (
-          <button type="button" disabled className="mt-3 inline-flex cursor-not-allowed rounded-full bg-[#0F3D2E]/55 px-4 py-2.5 text-sm font-extrabold text-white">Order form link coming soon</button>
-        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a href={whatsappUrl(WHATSAPP_CV_ORDER)} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-full bg-[#0F3D2E] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[#174f3d]">Order on WhatsApp</a>
+          {CV_ORDER_FORM_URL ? (
+            <a href={CV_ORDER_FORM_URL} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-full border border-[#0F3D2E]/20 bg-white px-4 py-2.5 text-sm font-extrabold text-[#0F3D2E] hover:border-[#FFB81C]">Request a paid CV service</a>
+          ) : (
+            <button type="button" disabled className="inline-flex cursor-not-allowed rounded-full bg-[#0F3D2E]/55 px-4 py-2.5 text-sm font-extrabold text-white">Order form link coming soon</button>
+          )}
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-[#3B4A44]">CV details are only used to write the CV and aren't shared.</p>
       </section>
 
       <section className="rounded-2xl border border-[#FFB81C]/60 bg-[#FFF8E7] p-4">
@@ -436,7 +462,7 @@ function Home() {
   };
 
   return (
-    <div className="sya-shell min-h-screen bg-[#FFFDF7] text-[#10231C] pb-[calc(4.75rem+env(safe-area-inset-bottom))]">
+    <div className="sya-shell min-h-screen bg-[#FFFDF7] text-[#10231C] pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
       <Header screen={screen} onNavigate={navigate} />
       <main className="max-w-3xl mx-auto px-3.5 sm:px-5 pt-4 pb-6">
         {screen === 'home' && <HomeScreen jobs={jobs} digest={digest} onNavigate={navigate} onSearch={searchJobs} weatherApi={weatherApi} onJobAction={{ clearDeviceData }} />}
@@ -449,7 +475,7 @@ function Home() {
         {screen === 'digest' && <div className="space-y-3"><SmallHeading eyebrow="A daily snapshot" title="Job-search Digest" detail="See recent listings and source update details. Saved preferences stay on this device." /><Digest jobs={jobs} digest={digest} /></div>}
         {screen === 'toolkit' && <div className="space-y-3"><SmallHeading eyebrow="Free information" title="Job-seeker Toolkit" detail="Practical guides, official links and ways to check a vacancy before applying." /><Toolkit onNavigate={navigate} /></div>}
         <footer className="mt-6 text-center text-xs text-[#3B4A44]/75 space-y-1">
-          <p>Questions? <a className="underline" href="https://wa.me/27653670112">WhatsApp Siyasebenza</a></p>
+          <p>Questions? <a className="underline" href={whatsappUrl(WHATSAPP_QUESTION)} target="_blank" rel="noopener noreferrer">WhatsApp Siyasebenza</a></p>
           <p><a className="underline" href="mailto:Siyasebenza.careers@gmail.com">Siyasebenza.careers@gmail.com</a></p>
         </footer>
       </main>

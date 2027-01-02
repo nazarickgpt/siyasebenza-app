@@ -118,6 +118,7 @@ code {
 html {
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
 }
 
 body {
@@ -355,8 +356,9 @@ body {
     }
 }
 
-/* Phone-first Siyasebenza app shell. */
+/* Phone-first Siyasebenza app shell. Extra bottom space keeps cards above the fixed menu. */
 .sya-shell {
     min-height: 100vh;
     min-height: 100dvh;
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
 }

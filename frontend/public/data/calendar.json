@@ -5,7 +5,7 @@
     2027,
     2028
   ],
-  "generatedAt": "2027-01-01T23:32:53.833Z",
+  "generatedAt": "2027-01-02T14:55:07.355Z",
   "source": "Nager.Date public holidays API",
   "ok": true,
   "yearStatus": [
@@ -13,13 +13,13 @@
       "year": 2027,
       "ok": true,
       "count": 12,
-      "lastVerifiedAt": "2027-01-01T23:32:53.833Z"
+      "lastVerifiedAt": "2027-01-02T14:55:07.346Z"
     },
     {
       "year": 2028,
       "ok": true,
       "count": 12,
-      "lastVerifiedAt": "2027-01-01T23:32:53.829Z"
+      "lastVerifiedAt": "2027-01-02T14:55:07.355Z"
     }
   ],
   "holidays": [
