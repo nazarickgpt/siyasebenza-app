@@ -123,7 +123,7 @@ const CATEGORIES = [
         <p className="text-sm leading-relaxed text-[#3B4A44]">The National Treasury’s Central Supplier Database is the government’s supplier-information database. Suppliers interested in government opportunities are encouraged to self-register. CSD registration records supplier details; it does not guarantee a tender or contract. Always check the specific tender’s requirements and closing date.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <OfficialLink href={OFFICIAL_LINKS.csd}>Open the official CSD</OfficialLink>
-          <OfficialLink href="http://ocpo.treasury.gov.za/Suppliers_Area/Pages/Central-Supplier-Database.aspx">National Treasury CSD information</OfficialLink>
+          <OfficialLink href="https://ocpo.treasury.gov.za/Suppliers_Area/Central%20Supplier%20Database/default.aspx">National Treasury CSD information</OfficialLink>
         </div>
       </>
     ),

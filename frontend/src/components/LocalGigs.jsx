@@ -4,11 +4,11 @@ import {
   ShieldAlert, Users, Wallet,
 } from 'lucide-react';
 import { sastTodayKey } from '../lib/calendar';
+import { whatsappUrl } from '../lib/whatsapp';
 
 // This feed is a separate public sheet containing approved public details only.
 const GIGS_FEED_URL = 'https://docs.google.com/spreadsheets/d/1zH7LToOovt4QM4MX4WhvFpgOz85z9xlv4YSX1WEvkQg/gviz/tq?tqx=out:csv&gid=0';
 const GIG_POST_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScW-sW8QHmN-7l1REgh0YjOPGRa8w5HRzxtzMqT1rwBvknNCA/viewform';
-const SIYASEBENZA_WHATSAPP = '27653670112';
 
 const REQUIRED_HEADERS = [
   'title', 'area', 'when', 'people', 'details', 'pay', 'poster_first_name',
@@ -113,8 +113,15 @@ function normalizeGigs(rows) {
     .sort((a, b) => b.approved_date.localeCompare(a.approved_date));
 }
 
-function whatsappLink(message) {
-  return `https://wa.me/${SIYASEBENZA_WHATSAPP}?text=${encodeURIComponent(message)}`;
+export async function fetchApprovedGigs(signal) {
+  if (!GIGS_FEED_URL || GIGS_FEED_URL === '__GIGS_FEED_URL__') return [];
+  const response = await fetch(GIGS_FEED_URL, { cache: 'no-store', signal });
+  if (!response.ok) throw new Error(`Feed request failed (${response.status})`);
+  const contentType = response.headers.get('content-type') || '';
+  const data = contentType.includes('json')
+    ? await response.json()
+    : await response.text();
+  return normalizeGigs(normalizeFeed(data, contentType));
 }
 
 function formatDate(value) {
@@ -138,14 +145,7 @@ const LocalGigs = () => {
 
     setStatus('loading');
     try {
-      const response = await fetch(GIGS_FEED_URL, { cache: 'no-store', signal });
-      if (!response.ok) throw new Error(`Feed request failed (${response.status})`);
-      const contentType = response.headers.get('content-type') || '';
-      const data = contentType.includes('json')
-        ? await response.json()
-        : await response.text();
-      const rows = normalizeFeed(data, contentType);
-      setGigs(normalizeGigs(rows));
+      setGigs(await fetchApprovedGigs(signal));
       setLastUpdated(new Date());
       setStatus('ready');
     } catch (error) {
@@ -271,7 +271,7 @@ const LocalGigs = () => {
 
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
                   <a
-                    href={whatsappLink(askMessage)}
+                    href={whatsappUrl(askMessage)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center justify-center rounded-xl bg-[#0F3D2E] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[#0A2E22]"
@@ -279,7 +279,7 @@ const LocalGigs = () => {
                     Reply via Siyasebenza
                   </a>
                   <a
-                    href={whatsappLink(reportMessage)}
+                    href={whatsappUrl(reportMessage)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[#B42318]/20 px-3.5 py-2.5 text-sm font-bold text-[#9B1C16] hover:bg-[#FFF1EF]"
