@@ -4,9 +4,10 @@ import {
 } from 'lucide-react';
 
 /**
- * Live Durban-area weather from Open-Meteo (free, keyless).
- * Area coordinates come from the Open-Meteo geocoding API and are stored here so the
- * forecast request is a single small call. Results are cached in localStorage for 20 minutes.
+ * Live Durban-area weather from MET Norway's Locationforecast API.
+ * Coordinates and the normalized forecast are cached locally until the later of
+ * the response Expires time and Locationforecast's three-hour minimum interval
+ * for locations outside the Nordic region.
  */
 export const WEATHER_AREAS = [
   { id: 'durban', name: 'Durban', lat: -29.8579, lon: 31.0292 },
@@ -16,30 +17,44 @@ export const WEATHER_AREAS = [
   { id: 'phoenix', name: 'Phoenix', lat: -29.70306, lon: 31.0051 },
 ];
 
-const CACHE_KEY = 'sya-weather-v1';
+const CACHE_KEY = 'sya-weather-v2';
 const AREA_KEY = 'sya-weather-area-v1';
-const CACHE_MS = 20 * 60 * 1000;
+const MIN_REFRESH_MS = 3 * 60 * 60 * 1000;
+const TIME_ZONE = 'Africa/Johannesburg';
 
 export const WEATHER_SOURCE = {
-  name: 'Open-Meteo',
-  url: 'https://open-meteo.com/',
-  note: 'Forecast data by Open-Meteo (CC BY 4.0). Area coordinates from Open-Meteo geocoding.',
+  name: 'MET Norway',
+  url: 'https://api.met.no/weatherapi/locationforecast/2.0/documentation',
+  licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+  dataPolicyUrl: 'https://data.norge.no/nlod/en/2.0/',
+  note: 'Forecast data from MET Norway, adapted for display. Data are available under CC BY 4.0 and NLOD 2.0.',
 };
 
 export function weatherInfo(code) {
   if (code == null || code === '') return { label: 'Not provided', Icon: Cloud, tone: 'cloud' };
-  const c = Number(code);
-  if (c === 0) return { label: 'Clear sky', Icon: Sun, tone: 'sun' };
-  if (c === 1) return { label: 'Mainly clear', Icon: CloudSun, tone: 'sun' };
-  if (c === 2) return { label: 'Partly cloudy', Icon: CloudSun, tone: 'cloud' };
-  if (c === 3) return { label: 'Overcast', Icon: Cloud, tone: 'cloud' };
-  if (c === 45 || c === 48) return { label: 'Fog', Icon: CloudFog, tone: 'fog' };
-  if ([51, 53, 55, 56, 57].includes(c)) return { label: 'Drizzle', Icon: CloudDrizzle, tone: 'rain' };
-  if ([61, 63, 65, 66, 67].includes(c)) return { label: 'Rain', Icon: CloudRain, tone: 'rain' };
-  if ([71, 73, 75, 77, 85, 86].includes(c)) return { label: 'Snow', Icon: Snowflake, tone: 'rain' };
-  if ([80, 81, 82].includes(c)) return { label: 'Rain showers', Icon: CloudRain, tone: 'rain' };
-  if ([95, 96, 99].includes(c)) return { label: 'Thunderstorm', Icon: CloudLightning, tone: 'storm' };
-  return { label: 'Weather', Icon: c === 0 ? Moon : Cloud, tone: 'cloud' };
+  const symbol = String(code).toLowerCase();
+  if (symbol.includes('thunder')) return { label: 'Thunderstorm', Icon: CloudLightning, tone: 'storm' };
+  if (symbol.includes('snow')) return { label: 'Snow', Icon: Snowflake, tone: 'rain' };
+  if (symbol.includes('sleet')) return { label: 'Sleet', Icon: Snowflake, tone: 'rain' };
+  if (symbol.includes('drizzle')) return { label: 'Drizzle', Icon: CloudDrizzle, tone: 'rain' };
+  if (symbol.includes('rain')) {
+    const label = symbol.includes('heavy') ? 'Heavy rain' : symbol.includes('light') ? 'Light rain' : 'Rain';
+    return { label, Icon: CloudRain, tone: 'rain' };
+  }
+  if (symbol.includes('fog')) return { label: 'Fog', Icon: CloudFog, tone: 'fog' };
+  if (symbol.includes('partlycloudy')) return { label: 'Partly cloudy', Icon: CloudSun, tone: 'cloud' };
+  if (symbol.includes('cloudy')) return { label: 'Cloudy', Icon: Cloud, tone: 'cloud' };
+  if (symbol.includes('fair')) {
+    return symbol.includes('night')
+      ? { label: 'Fair', Icon: Moon, tone: 'sun' }
+      : { label: 'Fair', Icon: CloudSun, tone: 'sun' };
+  }
+  if (symbol.includes('clearsky') || symbol.includes('clear')) {
+    return symbol.includes('night')
+      ? { label: 'Clear sky', Icon: Moon, tone: 'sun' }
+      : { label: 'Clear sky', Icon: Sun, tone: 'sun' };
+  }
+  return { label: 'Weather', Icon: Cloud, tone: 'cloud' };
 }
 
 export function formatSastTime(value, withDate = false) {
@@ -48,7 +63,7 @@ export function formatSastTime(value, withDate = false) {
   if (Number.isNaN(d.getTime())) return '';
   try {
     return new Intl.DateTimeFormat('en-ZA', {
-      timeZone: 'Africa/Johannesburg',
+      timeZone: TIME_ZONE,
       ...(withDate ? { day: 'numeric', month: 'short' } : {}),
       hour: '2-digit',
       minute: '2-digit',
@@ -87,27 +102,153 @@ function storedArea() {
   }
 }
 
+function truncateCoordinate(value) {
+  return Math.trunc(Number(value) * 10000) / 10000;
+}
+
+function localDateKey(value) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(value));
+  const fields = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${fields.year}-${fields.month}-${fields.day}`;
+}
+
+function localHour(value) {
+  return Number(new Intl.DateTimeFormat('en-GB', {
+    timeZone: TIME_ZONE,
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(value)));
+}
+
+function dayOffset(dateKey, offset) {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + offset, 12));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+}
+
+function periodData(point) {
+  const data = point?.data || {};
+  return data.next_1_hours || data.next_6_hours || data.next_12_hours || null;
+}
+
+function forecastSymbol(point) {
+  return periodData(point)?.summary?.symbol_code || null;
+}
+
+function precipitationAmount(point) {
+  const period = periodData(point);
+  const amount = period?.details?.precipitation_amount;
+  return amount != null && amount !== '' && Number.isFinite(Number(amount)) ? Number(amount) : null;
+}
+
+function normalizeForecast(payload) {
+  const points = payload?.properties?.timeseries;
+  if (!Array.isArray(points) || points.length === 0) throw new Error('Weather response was incomplete');
+
+  const usablePoints = points.filter((point) => point?.time && point?.data?.instant?.details);
+  if (usablePoints.length === 0) throw new Error('Weather response had no forecast values');
+
+  const currentPoint = usablePoints[0];
+  const currentDetails = currentPoint.data.instant.details;
+  const current = {
+    time: currentPoint.time,
+    temperature_2m: currentDetails.air_temperature ?? null,
+    apparent_temperature: currentDetails.apparent_air_temperature ?? null,
+    relative_humidity_2m: currentDetails.relative_humidity ?? null,
+    weather_code: forecastSymbol(currentPoint),
+    wind_speed_10m: currentDetails.wind_speed != null && Number.isFinite(Number(currentDetails.wind_speed)) ? Number(currentDetails.wind_speed) * 3.6 : null,
+  };
+
+  const hourly = {
+    time: [],
+    temperature_2m: [],
+    precipitation_amount: [],
+    weather_code: [],
+  };
+  usablePoints.forEach((point) => {
+    const details = point.data.instant.details;
+    hourly.time.push(point.time);
+    hourly.temperature_2m.push(details.air_temperature ?? null);
+    hourly.precipitation_amount.push(precipitationAmount(point));
+    hourly.weather_code.push(forecastSymbol(point));
+  });
+
+  const today = localDateKey(currentPoint.time);
+  const dailyTime = [];
+  const dailyCode = [];
+  const dailyMax = [];
+  const dailyMin = [];
+
+  for (let offset = 0; offset < 5; offset += 1) {
+    const dateKey = dayOffset(today, offset);
+    const dayPoints = usablePoints.filter((point) => localDateKey(point.time) === dateKey);
+    if (dayPoints.length === 0) continue;
+
+    const temperatures = dayPoints
+      .map((point) => point.data.instant.details.air_temperature)
+      .filter((value) => value != null && value !== '' && Number.isFinite(Number(value)))
+      .map(Number);
+    const representative = dayPoints
+      .filter((point) => forecastSymbol(point))
+      .sort((a, b) => Math.abs(localHour(a.time) - 12) - Math.abs(localHour(b.time) - 12))[0];
+
+    dailyTime.push(dateKey);
+    dailyCode.push(representative ? forecastSymbol(representative) : null);
+    dailyMax.push(temperatures.length ? Math.max(...temperatures) : null);
+    dailyMin.push(temperatures.length ? Math.min(...temperatures) : null);
+  }
+
+  return {
+    current,
+    hourly,
+    daily: {
+      time: dailyTime,
+      weather_code: dailyCode,
+      temperature_2m_max: dailyMax,
+      temperature_2m_min: dailyMin,
+    },
+  };
+}
+
 async function fetchWeather(area) {
   const params = new URLSearchParams({
-    latitude: String(area.lat),
-    longitude: String(area.lon),
-    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m',
-    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
-    hourly: 'temperature_2m,precipitation_probability,weather_code',
-    timezone: 'Africa/Johannesburg',
-    forecast_days: '6',
+    lat: String(truncateCoordinate(area.lat)),
+    lon: String(truncateCoordinate(area.lon)),
   });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
-    const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, { signal: controller.signal });
+    // Keep this a simple browser CORS request: the browser supplies Origin automatically.
+    const res = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?${params.toString()}`, {
+      signal: controller.signal,
+    });
     if (!res.ok) throw new Error(`Weather service returned ${res.status}`);
-    const data = await res.json();
-    if (!data?.current || !Array.isArray(data?.daily?.time)) throw new Error('Weather response was incomplete');
-    return data;
+    const payload = await res.json();
+    const data = normalizeForecast(payload);
+    return { data, expiresAt: res.headers.get('Expires') };
   } finally {
     clearTimeout(timer);
   }
+}
+
+function cacheExpiry(fetchedAt, responseExpiresAt) {
+  const fetchedMs = Date.parse(fetchedAt);
+  const headerMs = Date.parse(responseExpiresAt || '');
+  const minimumMs = fetchedMs + MIN_REFRESH_MS;
+  return new Date(Math.max(Number.isFinite(headerMs) ? headerMs : 0, minimumMs)).toISOString();
+}
+
+function isFreshCache(entry) {
+  if (!entry?.data || !entry?.fetchedAt) return false;
+  const expiresMs = Date.parse(entry.expiresAt || '');
+  if (Number.isFinite(expiresMs)) return Date.now() < expiresMs;
+  const fetchedMs = Date.parse(entry.fetchedAt);
+  return Number.isFinite(fetchedMs) && Date.now() < fetchedMs + MIN_REFRESH_MS;
 }
 
 export function useWeather() {
@@ -118,13 +259,12 @@ export function useWeather() {
   const requestRef = useRef(0);
   const area = WEATHER_AREAS.find((a) => a.id === areaId) || WEATHER_AREAS[0];
 
-  const load = useCallback(async (force = false) => {
+  const load = useCallback(async () => {
     const req = ++requestRef.current;
     const cached = readCache()[area.id];
-    const cachedMs = cached?.fetchedAt ? Date.parse(cached.fetchedAt) : NaN;
-    const fresh = Number.isFinite(cachedMs) && Date.now() - cachedMs < CACHE_MS;
 
-    if (!force && fresh) {
+    // A manual refresh checks the cache too; it never overrides the provider's interval.
+    if (isFreshCache(cached)) {
       setState({
         status: 'ready', data: cached.data, fetchedAt: cached.fetchedAt, error: null, refreshing: false, stale: false,
       });
@@ -139,11 +279,12 @@ export function useWeather() {
     }
 
     try {
-      const data = await fetchWeather(area);
+      const result = await fetchWeather(area);
       const fetchedAt = new Date().toISOString();
-      writeCache(area.id, { fetchedAt, data });
+      const expiresAt = cacheExpiry(fetchedAt, result.expiresAt);
+      writeCache(area.id, { fetchedAt, expiresAt, data: result.data });
       if (req !== requestRef.current) return;
-      setState({ status: 'ready', data, fetchedAt, error: null, refreshing: false, stale: false });
+      setState({ status: 'ready', data: result.data, fetchedAt, error: null, refreshing: false, stale: false });
     } catch (err) {
       if (req !== requestRef.current) return;
       if (cached?.data) {
@@ -169,7 +310,7 @@ export function useWeather() {
   }, [area]);
 
   useEffect(() => {
-    load(false);
+    load();
     return () => {
       requestRef.current += 1;
     };
@@ -185,7 +326,7 @@ export function useWeather() {
     }
   };
 
-  const refresh = () => load(true);
+  const refresh = () => load();
 
   return { area, areas: WEATHER_AREAS, weather: state, setArea, refresh };
 }

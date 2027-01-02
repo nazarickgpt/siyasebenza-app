@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowRight, BookOpen, BriefcaseBusiness, CalendarDays, Check, ChevronDown, CloudSun,
+  ArrowRight, BookOpen, BriefcaseBusiness, Building2, CalendarDays, Check, ChevronDown, CloudSun,
   FileText, Gamepad2, Home as HomeIcon, MapPin, Search, ShieldCheck, Smartphone,
 } from 'lucide-react';
 import JobBoard from '../components/JobBoard';
 import JobSwipe from '../components/JobSwipe';
 import LocalGigs from '../components/LocalGigs';
+import BusinessResources from '../components/BusinessResources';
 import CalendarScreen from '../components/CalendarScreen';
 import WeatherScreen from '../components/WeatherScreen';
 import Digest from '../components/Digest';
@@ -14,6 +15,7 @@ import Toolkit from '../components/Toolkit';
 import { useJobs, useDigest } from '../lib/jobs';
 import { useWeather } from '../lib/weather';
 import { useHolidayCalendar } from '../lib/calendar';
+import { CV_ORDER_FORM_URL } from '../lib/cvOrder';
 
 const GREEN = '#0F3D2E';
 const GOLD = '#FFB81C';
@@ -34,10 +36,23 @@ const TEMPLATE_FILES = [
     file: 'Siyasebenza-CV-Template-Trades',
   },
 ];
+const CV_SERVICES = [
+  { name: 'Emergency CV', price: 'R30' },
+  { name: 'Professional CV', price: 'R50' },
+  { name: 'Complete Job Kit', price: 'R80' },
+  { name: 'Career Transformation', price: 'R150' },
+];
+const CV_ADDONS = [
+  { name: 'Job application', price: 'R20' },
+  { name: 'Interview prep', price: 'R40' },
+  { name: 'Reference letter', price: 'R30' },
+  { name: 'Monthly job alerts', price: 'R50' },
+];
 
 const NAV_ITEMS = [
   { id: 'home', label: 'Home', icon: HomeIcon },
   { id: 'jobs', label: 'Jobs', icon: BriefcaseBusiness },
+  { id: 'business', label: 'Business', icon: Building2 },
   { id: 'calendar', label: 'Calendar', icon: CalendarDays },
   { id: 'weather', label: 'Weather', icon: CloudSun },
   { id: 'quest', label: 'Quest', icon: Gamepad2 },
@@ -49,6 +64,7 @@ const LOCAL_DATA_KEYS = [
   'sya-reminders-v1',
   'sya-my-dates-v1',
   'sya-weather-v1',
+  'sya-weather-v2',
   'sya-weather-area-v1',
   'sya-swipe-skipped-v1',
 ];
@@ -118,7 +134,7 @@ function BottomNav({ screen, onNavigate }) {
   const active = ['digest', 'toolkit', 'cv'].includes(screen) ? null : screen;
   return (
     <nav aria-label="Main navigation" className="fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-[#0A2E22]/[0.98] pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-6px_20px_rgba(0,0,0,0.14)]">
-      <div className="max-w-3xl mx-auto grid grid-cols-5">
+      <div className="max-w-3xl mx-auto grid grid-cols-6">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const selected = active === item.id;
@@ -176,6 +192,11 @@ function HomeScreen({ jobs, digest, onNavigate, onSearch, onJobAction, weatherAp
           <span className="mt-2 block font-extrabold text-[#0F3D2E]">Jobs & local gigs</span>
           <span className="mt-0.5 block text-xs text-[#3B4A44]">Browse or review roles</span>
         </button>
+        <button onClick={() => onNavigate('business')} className="rounded-2xl border border-[#0F3D2E]/10 bg-white p-4 text-left shadow-sm hover:border-[#FFB81C]">
+          <Building2 className="w-5 h-5 text-[#0F3D2E]" />
+          <span className="mt-2 block font-extrabold text-[#0F3D2E]">Business resources</span>
+          <span className="mt-0.5 block text-xs text-[#3B4A44]">Free templates & guides</span>
+        </button>
         <button onClick={() => onNavigate('calendar')} className="rounded-2xl border border-[#0F3D2E]/10 bg-white p-4 text-left shadow-sm hover:border-[#FFB81C]">
           <CalendarDays className="w-5 h-5 text-[#0F3D2E]" />
           <span className="mt-2 block font-extrabold text-[#0F3D2E]">Calendar</span>
@@ -192,6 +213,17 @@ function HomeScreen({ jobs, digest, onNavigate, onSearch, onJobAction, weatherAp
           <span className="mt-0.5 block text-xs text-[#3B4A44]">Small steps, saved here</span>
         </button>
       </div>
+
+      <button onClick={() => onNavigate('cv')} className="w-full rounded-2xl border-2 border-[#FFB81C] bg-[#FFF8E7] p-4 text-left shadow-sm hover:bg-[#fff3d3]">
+        <span className="flex items-start justify-between gap-3">
+          <span>
+            <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#7A4D00]">Free templates or expert help</span>
+            <span className="mt-1 block font-display text-lg font-extrabold text-[#0F3D2E]">Need a CV written for you?</span>
+            <span className="mt-0.5 block text-xs text-[#3B4A44]">Paid CV services from R30 · target 2–3 hour turnaround</span>
+          </span>
+          <span className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFB81C] px-3 py-2 text-xs font-extrabold text-[#1a1a1a]">See options <ArrowRight className="w-3.5 h-3.5" /></span>
+        </span>
+      </button>
 
       <section className="rounded-2xl border border-[#0F3D2E]/10 bg-[#E7F3EC] p-4">
         <div className="flex items-start gap-3">
@@ -275,26 +307,39 @@ function JobsScreen({ jobs, state, meta, reload, onNavigate, onOpenBrowse, jobAc
 function CvHelpScreen({ onNavigate, onCvCheck }) {
   return (
     <div className="space-y-4">
-      <SmallHeading eyebrow="Free CV resources" title="CV Help" detail="Practical, self-serve resources to prepare your CV. The templates and checklist are free to use." />
-      <section className="rounded-2xl bg-[#0F3D2E] p-4 text-white">
-        <div className="flex items-start gap-3">
-          <span className="w-10 h-10 rounded-xl bg-[#FFB81C] text-[#0F3D2E] flex items-center justify-center shrink-0"><Check className="w-5 h-5" /></span>
-          <div>
-            <h2 className="font-extrabold">Check your CV before you apply</h2>
-            <p className="text-sm text-white/75 mt-1">Use the free checklist to review your contact details, experience, skills and file format. Progress is saved on this device.</p>
-            <button onClick={onCvCheck} className="mt-3 rounded-full bg-[#FFB81C] px-4 py-2 text-sm font-extrabold text-[#1a1a1a] hover:bg-[#ffd15c]">Open CV strength check</button>
-          </div>
-        </div>
-      </section>
+      <SmallHeading eyebrow="CV options" title="Choose your CV support" detail="Use free self-serve resources, or request a professional CV written for you." />
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <a href="#free-cv" className="rounded-2xl border border-[#0F3D2E]/15 bg-white p-4 hover:border-[#FFB81C]">
+          <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#0F3D2E]/60">Choice 1 · Free</span>
+          <span className="mt-1 block font-display text-lg font-extrabold text-[#0F3D2E]">Free CV templates</span>
+          <span className="mt-1 block text-xs text-[#3B4A44]">Download an editable template and use the free checklist.</span>
+        </a>
+        <a href="#paid-cv" className="rounded-2xl border-2 border-[#FFB81C] bg-[#FFF8E7] p-4 hover:bg-[#fff3d3]">
+          <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#7A4D00]">Choice 2 · Paid</span>
+          <span className="mt-1 block font-display text-lg font-extrabold text-[#0F3D2E]">Professional CV written for you</span>
+          <span className="mt-1 block text-xs text-[#3B4A44]">Choose a service from R30, with optional job-search add-ons.</span>
+        </a>
+      </div>
 
-      <section>
+      <section id="free-cv" className="scroll-mt-20 rounded-2xl border border-[#0F3D2E]/10 bg-white p-4">
         <div className="mb-3">
-          <h2 className="font-display text-xl font-extrabold text-[#0F3D2E]">Free CV templates</h2>
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.15em] text-[#0F3D2E]/55">Choice 1 · Free</p>
+          <h2 className="font-display text-xl font-extrabold text-[#0F3D2E]">Free CV templates and checklist</h2>
           <p className="text-xs text-[#3B4A44] mt-0.5">Choose a Word version to edit, or open the PDF preview.</p>
+        </div>
+        <div className="mb-3 rounded-2xl bg-[#0F3D2E] p-4 text-white">
+          <div className="flex items-start gap-3">
+            <span className="w-10 h-10 rounded-xl bg-[#FFB81C] text-[#0F3D2E] flex items-center justify-center shrink-0"><Check className="w-5 h-5" /></span>
+            <div>
+              <h3 className="font-extrabold">Check your CV before you apply</h3>
+              <p className="text-sm text-white/75 mt-1">Use the free checklist to review your contact details, experience, skills and file format. Progress is saved on this device.</p>
+              <button onClick={onCvCheck} className="mt-3 rounded-full bg-[#FFB81C] px-4 py-2 text-sm font-extrabold text-[#1a1a1a] hover:bg-[#ffd15c]">Open CV strength check</button>
+            </div>
+          </div>
         </div>
         <div className="space-y-2.5">
           {TEMPLATE_FILES.map((template) => (
-            <article key={template.file} className="rounded-2xl border border-[#0F3D2E]/10 bg-white p-4">
+            <article key={template.file} className="rounded-2xl border border-[#0F3D2E]/10 bg-[#FFFDF7] p-4">
               <h3 className="font-extrabold text-[#0F3D2E]">{template.title} CV</h3>
               <p className="text-xs text-[#3B4A44] mt-0.5">{template.note}</p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -304,6 +349,37 @@ function CvHelpScreen({ onNavigate, onCvCheck }) {
             </article>
           ))}
         </div>
+      </section>
+
+      <section id="paid-cv" className="scroll-mt-20 rounded-2xl border-2 border-[#FFB81C] bg-[#FFF8E7] p-4">
+        <p className="text-[10px] font-extrabold uppercase tracking-[0.15em] text-[#7A4D00]">Choice 2 · Paid service</p>
+        <h2 className="font-display text-xl font-extrabold text-[#0F3D2E] mt-1">Professional CV written for you</h2>
+        <p className="text-sm leading-relaxed text-[#3B4A44] mt-1">Every paid CV order is written personally by Ndumiso, Siyasebenza’s founder, retail sales professional and former store/assistant manager. Each CV is tailored to your target job. This is a hands-on service, not a CV generator.</p>
+        <p className="text-sm leading-relaxed text-[#3B4A44] mt-2">Pick the support that fits your job search. Optional services can be requested as add-ons.</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {CV_SERVICES.map((service) => (
+            <article key={service.name} className="flex items-center justify-between gap-3 rounded-xl border border-[#0F3D2E]/10 bg-white p-3">
+              <h3 className="text-sm font-extrabold text-[#0F3D2E]">{service.name}</h3>
+              <span className="shrink-0 font-display text-lg font-extrabold text-[#0F3D2E]">{service.price}</span>
+            </article>
+          ))}
+        </div>
+        <h3 className="mt-4 text-sm font-extrabold text-[#0F3D2E]">Optional add-ons</h3>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {CV_ADDONS.map((addon) => (
+            <div key={addon.name} className="flex items-center justify-between gap-3 rounded-xl border border-[#0F3D2E]/10 bg-white/70 px-3 py-2">
+              <span className="text-sm text-[#3B4A44]">{addon.name}</span>
+              <span className="shrink-0 text-sm font-extrabold text-[#0F3D2E]">{addon.price}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 rounded-xl bg-white/70 p-3 text-xs leading-relaxed text-[#3B4A44]"><strong className="text-[#0F3D2E]">Turnaround:</strong> 2–3 hour target, same day where possible. Timing is not guaranteed and may vary.</p>
+        <p className="mt-2 text-xs leading-relaxed text-[#3B4A44]">Orders and payment arrangements are handled manually with you. This site does not take automated payment.</p>
+        {CV_ORDER_FORM_URL ? (
+          <a href={CV_ORDER_FORM_URL} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex rounded-full bg-[#0F3D2E] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[#174f3d]">Request a paid CV service</a>
+        ) : (
+          <button type="button" disabled className="mt-3 inline-flex cursor-not-allowed rounded-full bg-[#0F3D2E]/55 px-4 py-2.5 text-sm font-extrabold text-white">Order form link coming soon</button>
+        )}
       </section>
 
       <section className="rounded-2xl border border-[#FFB81C]/60 bg-[#FFF8E7] p-4">
@@ -365,6 +441,7 @@ function Home() {
       <main className="max-w-3xl mx-auto px-3.5 sm:px-5 pt-4 pb-6">
         {screen === 'home' && <HomeScreen jobs={jobs} digest={digest} onNavigate={navigate} onSearch={searchJobs} weatherApi={weatherApi} onJobAction={{ clearDeviceData }} />}
         {screen === 'jobs' && <JobsScreen jobs={jobs} state={jobState} meta={meta} reload={reload} onNavigate={navigate} onOpenBrowse={openCompanyBrowse} jobAction={jobAction} onActionConsumed={() => setJobAction(null)} />}
+        {screen === 'business' && <BusinessResources />}
         {screen === 'calendar' && <div className="space-y-3"><SmallHeading eyebrow="Your dates" title="Calendar" detail="Public holidays, the job closing dates we know about, and your personal dates." /><CalendarScreen jobs={jobs} holidayState={holidayState} onRefreshJobs={reload} /></div>}
         {screen === 'weather' && <div className="space-y-3"><SmallHeading eyebrow="Plan your day" title="Weather" detail="A local forecast for Durban and surrounding areas." /><WeatherScreen weatherApi={weatherApi} /></div>}
         {screen === 'quest' && <div id="quest" className="space-y-3"><SmallHeading eyebrow="Small steps count" title="Career Quest" detail="Track your real job-search actions on this device. No account is needed." /><Quest onNavigate={navigate} tabRequest={questRequest} /></div>}

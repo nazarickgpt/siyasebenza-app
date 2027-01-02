@@ -24,9 +24,8 @@ const WeatherScreen = ({ weatherApi }) => {
   const hourly = data?.hourly;
   const info = current ? weatherInfo(current.weather_code) : null;
   const Icon = info?.Icon;
-  const todayRain = daily?.precipitation_probability_max?.[0];
 
-  // Next 8 hours starting from the current hour in the API's local (SAST) time.
+  // Next 8 forecast intervals; MET Norway timestamps are UTC and formatted as SAST below.
   let hours = [];
   if (current?.time && Array.isArray(hourly?.time)) {
     const hourPrefix = String(current.time).slice(0, 13);
@@ -35,7 +34,7 @@ const WeatherScreen = ({ weatherApi }) => {
       hours = hourly.time.slice(start, start + 8).map((t, i) => ({
         time: t,
         temp: hourly.temperature_2m?.[start + i],
-        rain: hourly.precipitation_probability?.[start + i],
+        rain: hourly.precipitation_amount?.[start + i],
         code: hourly.weather_code?.[start + i],
       }));
     }
@@ -48,7 +47,7 @@ const WeatherScreen = ({ weatherApi }) => {
         <div className="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-[#FFB81C]/20 blur-2xl" />
         <div className="relative flex items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#FFB81C]">Live weather</p>
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#FFB81C]">Weather forecast</p>
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold leading-tight flex items-center gap-2">
               <MapPin className="w-6 h-6 text-[#FFB81C]" /> {area.name}
             </h2>
@@ -105,7 +104,7 @@ const WeatherScreen = ({ weatherApi }) => {
                     <span className="text-lg font-bold text-white/80 pb-1">C</span>
                   </div>
                   <p className="font-extrabold text-lg mt-1">{info.label}</p>
-                  <p className="text-sm text-white/65">Feels like {numberOrDash(current.apparent_temperature)}°C</p>
+                  {current.apparent_temperature != null && <p className="text-sm text-white/65">Feels like {numberOrDash(current.apparent_temperature)}°C</p>}
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2 sm:w-72">
@@ -131,7 +130,7 @@ const WeatherScreen = ({ weatherApi }) => {
 
         {current && (
           <div className="relative flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/60 mt-4">
-            <span className="inline-flex items-center gap-1.5"><Umbrella className="w-3.5 h-3.5 text-[#FFB81C]" /> Rain chance today: {todayRain == null ? 'not provided' : `${Math.round(todayRain)}%`}</span>
+            <span>Forecast at {formatSastTime(current.time, true)} SAST</span>
             {fetchedAt && <span>Updated {formatSastTime(fetchedAt, true)} SAST</span>}
             {stale && <span className="text-[#FFD37A] font-semibold">Saved forecast on this device</span>}
           </div>
@@ -142,7 +141,7 @@ const WeatherScreen = ({ weatherApi }) => {
         <div className="rounded-2xl bg-[#FFF3D6] border border-[#FFB81C]/50 px-4 py-3 text-sm text-[#7A4D00] font-semibold">{error}</div>
       )}
 
-      {/* Hourly strip */}
+      {/* Forecast intervals */}
       {hours.length > 0 && (
         <section className="rounded-3xl bg-white border border-[#0F3D2E]/10 p-4 sm:p-5 shadow-sm">
           <h3 className="font-display text-lg font-extrabold text-[#0F3D2E] mb-3">Next few hours</h3>
@@ -152,10 +151,10 @@ const WeatherScreen = ({ weatherApi }) => {
               const HIcon = hi.Icon;
               return (
                 <div key={h.time} className={`shrink-0 w-[78px] rounded-2xl p-3 text-center ${i === 0 ? 'bg-[#0F3D2E] text-white' : 'bg-[#FFFDF7] text-[#0F3D2E] border border-[#0F3D2E]/10'}`}>
-                  <div className={`text-[11px] font-extrabold ${i === 0 ? 'text-[#FFB81C]' : 'text-[#0F3D2E]/60'}`}>{i === 0 ? 'Now' : `${String(h.time).slice(11, 13)}:00`}</div>
+                  <div className={`text-[11px] font-extrabold ${i === 0 ? 'text-[#FFB81C]' : 'text-[#0F3D2E]/60'}`}>{formatSastTime(h.time)}</div>
                   <HIcon className={`w-6 h-6 mx-auto my-2 ${i === 0 ? 'text-[#FFB81C]' : 'text-[#0F3D2E]'}`} />
                   <div className="font-extrabold">{h.temp == null ? '—' : `${Math.round(h.temp)}°`}</div>
-                  <div className={`text-[10px] font-bold mt-0.5 ${i === 0 ? 'text-white/65' : 'text-[#3B4A44]/70'}`}><Umbrella className="inline w-3 h-3" aria-label="Rain chance" /> {h.rain == null ? '—' : `${Math.round(h.rain)}%`}</div>
+                  <div className={`text-[10px] font-bold mt-0.5 ${i === 0 ? 'text-white/65' : 'text-[#3B4A44]/70'}`}><Umbrella className="inline w-3 h-3" aria-label="Forecast rainfall" /> {h.rain == null ? '—' : `${Number(h.rain).toFixed(1)} mm`}</div>
                 </div>
               );
             })}
@@ -163,10 +162,10 @@ const WeatherScreen = ({ weatherApi }) => {
         </section>
       )}
 
-      {/* 6-day forecast */}
+      {/* 5-day forecast */}
       {daily?.time?.length > 0 && (
         <section className="rounded-3xl bg-white border border-[#0F3D2E]/10 p-4 sm:p-5 shadow-sm">
-          <h3 className="font-display text-lg font-extrabold text-[#0F3D2E] mb-3">Next 6 days</h3>
+          <h3 className="font-display text-lg font-extrabold text-[#0F3D2E] mb-3">5-day forecast</h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {daily.time.map((day, i) => {
               const di = weatherInfo(daily.weather_code?.[i]);
@@ -179,7 +178,6 @@ const WeatherScreen = ({ weatherApi }) => {
                     <div className="text-xs text-[#3B4A44]">{di.label}</div>
                     <div className="text-sm font-extrabold text-[#0F3D2E] mt-0.5">
                       {numberOrDash(daily.temperature_2m_max?.[i])}° <span className="text-[#3B4A44]/60 font-bold">{numberOrDash(daily.temperature_2m_min?.[i])}°</span>
-                      <span className="ml-2 text-xs font-bold text-[#0F3D2E]/60"><Umbrella className="inline w-3 h-3" aria-label="Rain chance" /> {daily.precipitation_probability_max?.[i] == null ? '—' : `${Math.round(daily.precipitation_probability_max[i])}%`}</span>
                     </div>
                   </div>
                 </div>
@@ -192,10 +190,10 @@ const WeatherScreen = ({ weatherApi }) => {
       {/* Source and notes */}
       <div className="text-xs text-gray-500 px-1 space-y-1.5">
         <p>
-          Weather data by <a href={WEATHER_SOURCE.url} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-2">{WEATHER_SOURCE.name} <ExternalLink className="w-3 h-3 inline" /></a>.
-          Forecasts are loaded when you open the app, cached on this device for 20 minutes, and refreshed when you tap Refresh.
+          Forecast data from <a href={WEATHER_SOURCE.url} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-2">{WEATHER_SOURCE.name} <ExternalLink className="w-3 h-3 inline" /></a>, adapted for display under <a href={WEATHER_SOURCE.licenseUrl} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-2">CC BY 4.0</a> and <a href={WEATHER_SOURCE.dataPolicyUrl} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-2">NLOD 2.0</a>.
         </p>
-        <p>{WEATHER_SOURCE.note}</p>
+        <p>Forecasts are cached on this device until the provider's Expires time and three-hour minimum request interval have both passed. Refresh checks for updates but cannot bypass that cache window.</p>
+        <p>This direct browser forecast request shares your IP address and the selected area's coordinates with MET Norway.</p>
         <p>Forecasts can change. Check an official warning before travelling or working outdoors.</p>
       </div>
     </div>
