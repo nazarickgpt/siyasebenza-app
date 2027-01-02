@@ -1,6 +1,6 @@
 {
   "date": "2027-01-02",
-  "generatedAt": "2027-01-01T23:36:52.120Z",
+  "generatedAt": "2027-01-02T07:29:26.514Z",
   "total": 33,
   "newToday": 0,
   "closingSoon": 3,
@@ -226,7 +226,7 @@
       "ok": true,
       "secureTransport": true,
       "count": 30,
-      "lastVerifiedAt": "2027-01-01T23:36:37.846Z",
+      "lastVerifiedAt": "2027-01-02T07:29:17.590Z",
       "note": "30 employment vacancies; student funding and relief opportunities excluded"
     },
     {
@@ -235,7 +235,7 @@
       "ok": true,
       "secureTransport": true,
       "count": 3,
-      "lastVerifiedAt": "2027-01-01T23:36:52.111Z",
+      "lastVerifiedAt": "2027-01-02T07:29:26.507Z",
       "note": "3 live provincial vacancies"
     }
   ],
